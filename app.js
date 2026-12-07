@@ -892,6 +892,20 @@ app.patch(`${routes.execution_environments}/:id`, requireRole('admin'), auditExe
   }
 });
 
+app.delete(`${routes.execution_environments}/:id`, requireRole('admin'), auditExecutionEnvironment('delete'), (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id) || !Number.isSafeInteger(req.body.revision) || req.body.revision < 1) {
+    return res.status(400).json({ message: 'A valid environment id and revision are required' });
+  }
+  try {
+    if (!crontab.deleteExecutionEnvironment(req.params.id, req.body.revision)) {
+      return res.status(409).json({ message: 'Environment revision is stale or no longer exists' });
+    }
+    return res.status(204).end();
+  } catch (error) {
+    return environmentError(res, error);
+  }
+});
+
 for (const [action, enabled] of [['disable', false], ['enable', true]]) {
   app.post(`${routes.execution_environments}/:id/${action}`, requireRole('admin'), auditExecutionEnvironment(action), (req, res) => {
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id) || !Number.isSafeInteger(req.body.revision)) {

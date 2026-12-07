@@ -236,6 +236,7 @@ A tabela `jobs` actual usa JSON. Decidir entre guardar a associação no documen
 | POST | `/api/execution-environments` | admin | Criar ambiente |
 | GET | `/api/execution-environments/:id` | viewer+ | Detalhe e dependências |
 | PATCH | `/api/execution-environments/:id` | admin | Actualizar com revisão optimista |
+| DELETE | `/api/execution-environments/:id` | admin | Eliminar sem tarefas associadas, com revisão optimista |
 | POST | `/api/execution-environments/:id/validate` | admin | Validar no destino |
 | POST | `/api/execution-environments/:id/disable` | admin | Desactivar |
 | POST | `/api/execution-environments/:id/enable` | admin | Activar (não dispensa validação) |

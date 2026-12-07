@@ -212,6 +212,7 @@ exports.getExecutionEnvironment = (id) => db.getExecutionEnvironment(id);
 exports.createExecutionEnvironment = (environment) => db.createExecutionEnvironment(environment);
 exports.updateExecutionEnvironment = (id, revision, changes, actor) => db.updateExecutionEnvironment(id, revision, changes, actor);
 exports.setExecutionEnvironmentEnabled = (id, enabled, actor, revision) => db.setExecutionEnvironmentEnabled(id, enabled, actor, revision);
+exports.deleteExecutionEnvironment = (id, revision) => db.deleteExecutionEnvironment(id, revision);
 exports.addEnvironmentValidation = (id, validation) => db.addEnvironmentValidation(id, validation);
 exports.listEnvironmentValidations = (id, limit) => db.listEnvironmentValidations(id, limit);
 

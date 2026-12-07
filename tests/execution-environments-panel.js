@@ -46,6 +46,7 @@ function createPanel(locale = 'en', confirm = true) {
     ajaxSetup() {},
     ajax(options) {
       requests.push(options);
+      if (options.method === 'DELETE') return resolved({});
       if (options.method === 'POST') return resolved({});
       if (options.url.endsWith('/tasks')) return resolved([]);
       return resolved(options.url.endsWith('execution-targets') ? targets : { items, total: items.length });
@@ -80,6 +81,8 @@ describe('Execution environments panel', () => {
         .toBe(`${dictionary.actions}: ${items[index].name}`);
       const menu = actions.find((node) => node.className === 'dropdown-menu dropdown-menu-end');
       expect(menu.children[0].textContent).toBe(index === 3 ? dictionary.environmentEnableAction : dictionary.environmentDisableAction);
+      const deleteAction = menu.children.find((node) => node.textContent === dictionary.environmentDeleteAction);
+      expect(Boolean(deleteAction)).toBe(index === 0);
     });
   });
 
@@ -119,5 +122,19 @@ describe('Execution environments panel', () => {
     expect(Object.fromEntries(url.searchParams)).toMatchObject({
       target_id: 'native-local', runtime_type: 'python', enabled: 'false',
     });
+  });
+
+  it.each([true, false])('deletes only unlinked environments after confirmation (%s)', (confirmation) => {
+    const panel = createPanel('en', confirmation);
+    const first = panel.get('execution-environments-body').children[0];
+    const deleteAction = panel.descendants(first)
+      .find((node) => node.textContent === panel.dictionary.environmentDeleteAction);
+    deleteAction.listeners.click();
+    const deletes = panel.requests.filter((request) => request.method === 'DELETE');
+    expect(deletes).toHaveLength(confirmation ? 1 : 0);
+    if (confirmation) {
+      expect(deletes[0].url).toBe('/base/api/execution-environments/env-0');
+      expect(JSON.parse(deletes[0].data)).toEqual({ revision: 3 });
+    }
   });
 });

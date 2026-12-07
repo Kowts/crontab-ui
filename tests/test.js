@@ -911,6 +911,33 @@ describe('Execution environment API', () => {
     expect((await request(app).get('/api/execution-targets').expect(200)).body).toHaveLength(3);
   });
 
+  it('deletes an environment only after all linked tasks are removed', async () => {
+    const code = `python-delete-${crypto.randomUUID().slice(0, 8)}`;
+    const created = await request(app).post('/api/execution-environments').send({
+      code, name: 'Temporary Python environment', runtime_type: 'python', target_id: 'ubuntu-local',
+      executable_path: '/opt/etl/main-env/bin/python',
+    }).expect(201);
+    const taskPayload = {
+      _id: '-1', name: 'Environment deletion dependency', schedule: '0 3 * * *', logging: false, mailing: {},
+      execution_mode: 'structured',
+      structured_execution: {
+        environment_id: created.body.id, script_path: '/opt/etl/main.py', working_directory: '/opt/etl',
+        arguments: [], timeout_ms: 60000, environment_variables: {},
+      },
+    };
+    await request(app).post('/save').send(taskPayload).expect(200);
+    const jobs = await new Promise((resolve) => crontab.crontabs(resolve));
+    const linkedTask = jobs.find((job) => job.name === taskPayload.name);
+    await request(app).delete(`/api/execution-environments/${created.body.id}`)
+      .send({ revision: created.body.revision + 1 }).expect(409);
+    await request(app).delete(`/api/execution-environments/${created.body.id}`)
+      .send({ revision: created.body.revision }).expect(409);
+    await request(app).post('/remove').send({ _id: linkedTask._id }).expect(200);
+    await request(app).delete(`/api/execution-environments/${created.body.id}`)
+      .send({ revision: created.body.revision }).expect(204);
+    await request(app).get(`/api/execution-environments/${created.body.id}`).expect(404);
+  });
+
   it('denies catalog writes to authenticated viewers', async () => {
     const originalUsers = process.env.BASIC_AUTH_USERS_JSON;
     const originalRoles = process.env.AUTHZ_ROLE_MAP_JSON;
@@ -1285,6 +1312,17 @@ describe('Crontab UI', () => {
           restored.close();
           fs.rmSync(backup, { force: true });
         }
+        expect(() => datastore.deleteExecutionEnvironment(environment.id, 2))
+          .toThrow(expect.objectContaining({ statusCode: 409, code: 'EXECUTION_ENVIRONMENT_IN_USE' }));
+        await new Promise((resolve, reject) => datastore.remove({ _id: job._id }, {}, (error) => (
+          error ? reject(error) : resolve()
+        )));
+        datastore.addEnvironmentValidation(environment.id, {
+          actor: 'admin', status: 'valid', message: 'Valid', runtimeVersion: '3.13',
+        });
+        expect(datastore.deleteExecutionEnvironment(environment.id, 2)).toBe(true);
+        expect(datastore.getExecutionEnvironment(environment.id)).toBeNull();
+        expect(datastore.listEnvironmentValidations(environment.id)).toEqual([]);
       } finally {
         datastore.close();
         fs.rmSync(filename, { force: true });

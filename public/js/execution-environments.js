@@ -166,6 +166,17 @@
       stateAction.textContent = tr(environment.enabled ? 'environmentDisableAction' : 'environmentEnableAction');
       stateAction.addEventListener('click', function() { toggleEnvironment(environment); });
       menu.appendChild(stateAction);
+      if (!environment.dependent_task_count) {
+        var separator = document.createElement('div');
+        separator.className = 'dropdown-divider';
+        menu.appendChild(separator);
+        var deleteAction = document.createElement('button');
+        deleteAction.type = 'button';
+        deleteAction.className = 'dropdown-item text-danger';
+        deleteAction.textContent = tr('environmentDeleteAction');
+        deleteAction.addEventListener('click', function() { deleteEnvironment(environment); });
+        menu.appendChild(deleteAction);
+      }
       dropdown.appendChild(menu);
       actionGroup.appendChild(dropdown);
       actions.appendChild(actionGroup);
@@ -343,6 +354,19 @@
       revision: environment.revision,
     }).done(loadEnvironments).fail(function() {
       document.getElementById('environment-list-status').textContent = tr('environmentFormError');
+    });
+  }
+
+  function deleteEnvironment(environment) {
+    if (!window.confirm(tr('environmentDeleteConfirm'))) return;
+    api(routes.execution_environments + '/' + encodeURIComponent(environment.id), 'DELETE', {
+      revision: environment.revision,
+    }).done(function() {
+      if (environments.length === 1 && offset >= pageSize) offset -= pageSize;
+      loadEnvironments();
+    }).fail(function(response) {
+      document.getElementById('environment-list-status').textContent =
+        response.responseJSON?.message || tr('environmentDeleteError');
     });
   }
 
