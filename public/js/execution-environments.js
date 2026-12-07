@@ -11,6 +11,8 @@
   var currentEnvironment = null;
   var currentTab = 'general';
   var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('execution-environment-modal'));
+  var confirmationModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('environment-confirm-modal'));
+  var pendingConfirmation = null;
 
   function tr(key) {
     return i18n[key] || key;
@@ -349,25 +351,61 @@
   function toggleEnvironment(environment) {
     var enabling = !environment.enabled;
     var confirmation = enabling ? tr('environmentEnableConfirm') : tr('environmentDisableConfirm');
-    if (!window.confirm(confirmation)) return;
-    api(routes.execution_environments + '/' + encodeURIComponent(environment.id) + '/' + (enabling ? 'enable' : 'disable'), 'POST', {
-      revision: environment.revision,
-    }).done(loadEnvironments).fail(function() {
-      document.getElementById('environment-list-status').textContent = tr('environmentFormError');
-    });
+    showConfirmation(
+      tr(enabling ? 'environmentEnableAction' : 'environmentDisableAction'),
+      confirmation,
+      tr(enabling ? 'environmentEnableAction' : 'environmentDisableAction'),
+      false,
+      function() {
+        api(routes.execution_environments + '/' + encodeURIComponent(environment.id) + '/' + (enabling ? 'enable' : 'disable'), 'POST', {
+          revision: environment.revision,
+        }).done(loadEnvironments).fail(function() {
+          document.getElementById('environment-list-status').textContent = tr('environmentFormError');
+        });
+      }
+    );
+  }
+
+  function showConfirmation(title, message, action, destructive, callback) {
+    document.getElementById('environment-confirm-title').textContent = title;
+    document.getElementById('environment-confirm-message').textContent = message;
+    var button = document.getElementById('environment-confirm-button');
+    button.textContent = action;
+    button.className = 'btn ' + (destructive ? 'btn-danger' : 'btn-primary');
+    pendingConfirmation = callback;
+    confirmationModal.show();
+  }
+
+  function confirmEnvironmentAction() {
+    if (!pendingConfirmation) return;
+    var callback = pendingConfirmation;
+    pendingConfirmation = null;
+    confirmationModal.hide();
+    callback();
   }
 
   function deleteEnvironment(environment) {
-    if (!window.confirm(tr('environmentDeleteConfirm'))) return;
-    api(routes.execution_environments + '/' + encodeURIComponent(environment.id), 'DELETE', {
-      revision: environment.revision,
-    }).done(function() {
-      if (environments.length === 1 && offset >= pageSize) offset -= pageSize;
-      loadEnvironments();
-    }).fail(function(response) {
-      document.getElementById('environment-list-status').textContent =
-        response.responseJSON?.message || tr('environmentDeleteError');
-    });
+    showConfirmation(
+      tr('environmentDeleteAction'),
+      tr('environmentDeleteConfirm'),
+      tr('delete'),
+      true,
+      function() {
+        api(routes.execution_environments + '/' + encodeURIComponent(environment.id), 'DELETE', {
+          revision: environment.revision,
+        }).done(function() {
+          if (environments.length === 1 && offset >= pageSize) offset -= pageSize;
+          loadEnvironments();
+        }).fail(function(response) {
+          document.getElementById('environment-list-status').textContent =
+            response.responseJSON?.message || tr('environmentDeleteError');
+        });
+      }
+    );
+  }
+
+  function clearPendingConfirmation() {
+    pendingConfirmation = null;
   }
 
   function validateEnvironment() {
@@ -387,6 +425,8 @@
 
   document.getElementById('environment-add').addEventListener('click', function() { openEnvironment(null); });
   document.getElementById('environment-save').addEventListener('click', saveEnvironment);
+  document.getElementById('environment-confirm-button').addEventListener('click', confirmEnvironmentAction);
+  document.getElementById('environment-confirm-modal').addEventListener('hidden.bs.modal', clearPendingConfirmation);
   document.getElementById('environment-validate').addEventListener('click', validateEnvironment);
   document.getElementById('environment-tab-next').addEventListener('click', function() {
     if (!formIsValid(currentTab)) return;

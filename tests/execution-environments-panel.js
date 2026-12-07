@@ -6,7 +6,7 @@ const path = require('path');
 const vm = require('vm');
 const { dictionaries } = require('../config/i18n');
 
-function createPanel(locale = 'en', confirm = true) {
+function createPanel(locale = 'en') {
   function element(tag = 'div') {
     return {
       tag, children: [], attributes: {}, listeners: {}, value: '', textContent: '', selectedOptions: [],
@@ -56,8 +56,8 @@ function createPanel(locale = 'en', confirm = true) {
   Dropdown.getInstance = () => null;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'execution-environments.js'), 'utf8'), {
     document: { cookie: '', getElementById: get, createElement: element, querySelectorAll: () => [] },
-    bootstrap: { Modal: { getOrCreateInstance: () => ({ show() { modalShown = true; } }) }, Dropdown },
-    $: jquery, URLSearchParams, window: { confirm: () => confirm },
+    bootstrap: { Modal: { getOrCreateInstance: () => ({ show() { modalShown = true; }, hide() {} }) }, Dropdown },
+    $: jquery, URLSearchParams, window: {},
   });
   const descendants = (node) => [node, ...node.children.flatMap(descendants)];
   return { get, items, requests, descendants, modalShown: () => modalShown, dictionary: dictionaries[locale] };
@@ -95,15 +95,18 @@ describe('Execution environments panel', () => {
     expect(panel.requests.at(-1).url).toBe('/base/api/execution-environments/env-0/tasks');
   });
 
-  it.each([true, false])('preserves confirmation and optimistic revision when toggling (%s)', (confirmation) => {
-    const panel = createPanel('en', confirmation);
+  it.each([true, false])('uses the confirmation modal and optimistic revision when toggling (%s)', (confirmed) => {
+    const panel = createPanel('en');
     for (const index of [0, 3]) {
       const row = panel.get('execution-environments-body').children[index];
       panel.descendants(row).find((node) => node.className === 'dropdown-item').listeners.click();
+      expect(panel.modalShown()).toBe(true);
+      expect(panel.get('environment-confirm-button').className).toBe('btn btn-primary');
+      if (confirmed) panel.get('environment-confirm-button').listeners.click();
     }
     const posts = panel.requests.filter((request) => request.method === 'POST');
-    expect(posts).toHaveLength(confirmation ? 2 : 0);
-    if (confirmation) {
+    expect(posts).toHaveLength(confirmed ? 2 : 0);
+    if (confirmed) {
       expect(posts.map((request) => request.url)).toEqual([
         '/base/api/execution-environments/env-0/disable', '/base/api/execution-environments/env-3/enable',
       ]);
@@ -124,15 +127,19 @@ describe('Execution environments panel', () => {
     });
   });
 
-  it.each([true, false])('deletes only unlinked environments after confirmation (%s)', (confirmation) => {
-    const panel = createPanel('en', confirmation);
+  it.each([true, false])('deletes only unlinked environments after modal confirmation (%s)', (confirmed) => {
+    const panel = createPanel('en');
     const first = panel.get('execution-environments-body').children[0];
     const deleteAction = panel.descendants(first)
       .find((node) => node.textContent === panel.dictionary.environmentDeleteAction);
     deleteAction.listeners.click();
+    expect(panel.get('environment-confirm-title').textContent).toBe(panel.dictionary.environmentDeleteAction);
+    expect(panel.get('environment-confirm-message').textContent).toBe(panel.dictionary.environmentDeleteConfirm);
+    expect(panel.get('environment-confirm-button').className).toBe('btn btn-danger');
+    if (confirmed) panel.get('environment-confirm-button').listeners.click();
     const deletes = panel.requests.filter((request) => request.method === 'DELETE');
-    expect(deletes).toHaveLength(confirmation ? 1 : 0);
-    if (confirmation) {
+    expect(deletes).toHaveLength(confirmed ? 1 : 0);
+    if (confirmed) {
       expect(deletes[0].url).toBe('/base/api/execution-environments/env-0');
       expect(JSON.parse(deletes[0].data)).toEqual({ revision: 3 });
     }

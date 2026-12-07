@@ -132,5 +132,21 @@
     </div>
   </div></div>
 </div>
+
+<div class="modal fade" id="environment-confirm-modal" tabindex="-1" aria-labelledby="environment-confirm-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header">
+      <h2 class="modal-title" id="environment-confirm-title"></h2>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= t('close') %>"></button>
+    </div>
+    <div class="modal-body">
+      <p class="mb-0" id="environment-confirm-message"></p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><%= t('cancel') %></button>
+      <button type="button" class="btn btn-primary" id="environment-confirm-button"><%= t('actions') %></button>
+    </div>
+  </div></div>
+</div>
 </body>
 </html>

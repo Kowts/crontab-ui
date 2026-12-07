@@ -865,6 +865,7 @@ describe('Execution environment API', () => {
     const page = await request(app).get('/execution-environments').expect(200);
     expect(page.text).toContain('id="execution-environments-table"');
     expect(page.text).toContain('data-environment-tab="review"');
+    expect(page.text).toContain('id="environment-confirm-modal"');
 
     const code = `python-${crypto.randomUUID().slice(0, 8)}`;
     const created = await request(app).post('/api/execution-environments').send({
