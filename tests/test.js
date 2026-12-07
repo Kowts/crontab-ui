@@ -1910,6 +1910,9 @@ describe('Crontab UI', () => {
       expect(dashboard.text).toContain('Operations dashboard');
       expect(dashboard.text).toContain('Recent activity');
       expect(dashboard.text).not.toContain('id="main_table"');
+      expect(dashboard.text).not.toContain('id="jobs-heading"');
+      expect(dashboard.text).not.toContain('id="environment-heading"');
+      expect(dashboard.text).not.toContain('data-action="new-job"');
       expect(dashboard.text).toContain('href="/tasks">Tasks</a>');
       expect(dashboard.text).not.toContain('href="/#jobs-heading"');
 

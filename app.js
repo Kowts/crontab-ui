@@ -450,7 +450,7 @@ app.get(routes.root, requireRole('viewer'), (req, res) => {
     const currentRole = app.locals.authEnabled ? roleForRequest(req) : 'admin';
     const context = taskPageContext(req, res, docs, 'dashboard');
     context.dashboard = serializeForHtml(operationsDashboard(docs, currentRole === 'admin'));
-    res.render('index', context);
+    res.render('dashboard', context);
   });
 });
 

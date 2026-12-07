@@ -26,7 +26,7 @@ A lista detalhada de tarefas fica na rota `/tasks` e preserva criação, ediçã
 
 | Decisão | Justificação |
 | --- | --- |
-| O painel e a tabela usam rotas distintas | O menu navega entre páginas completas, sem âncoras ou scroll entre secções |
+| O painel e a tabela usam rotas e templates distintos | O menu navega entre páginas completas, sem âncoras, condicionais partilhados ou scroll entre secções |
 | A janela principal é de 24 horas | Distingue saúde operacional recente de estatísticas históricas sem nova retenção |
 | As métricas usam apenas tarefas visíveis pelo utilizador | O painel respeita a autorização existente e não cria uma fuga administrativa |
 | O servidor calcula as agregações | Evita transferir histórico completo e mantém IDs, runtime e parâmetros no backend |
@@ -54,7 +54,7 @@ A lista detalhada de tarefas fica na rota `/tasks` e preserva criação, ediçã
 
 ## 5. Interface
 
-A página apresenta, por esta ordem:
+A página do dashboard apresenta, por esta ordem:
 
 1. cabeçalho e acções rápidas;
 2. faixa de saúde;
@@ -62,6 +62,8 @@ A página apresenta, por esta ordem:
 4. tarefas que requerem atenção e próximas execuções;
 5. actividade recente;
 6. ligação à página `/tasks`, onde continuam a configuração global e a tabela.
+
+Os templates `dashboard.ejs` e `index.ejs` não partilham as secções de conteúdo: a rota `/` não serializa `crontabs` para HTML nem inclui os modais e controlos de tarefas.
 
 O layout adapta-se de cinco colunas a uma coluna. Estados positivos, negativos e desconhecidos usam cor, texto e ícone, sem depender apenas da cor. A animação do indicador respeita `prefers-reduced-motion`.
 
