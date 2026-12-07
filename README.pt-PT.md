@@ -13,7 +13,7 @@ Gestão web de tarefas cron com controlo de acesso, cópias de segurança, audit
 Este fork estende a interface visual original de gestão de crontab com controlos operacionais orientados a produção:
 
 - Controlo de acesso por papéis (RBAC), propriedade das tarefas e permissões impostas pelo servidor para operações administrativas.
-- Um painel operacional com a saúde do agendador, totais de execução das últimas 24 horas, taxa de sucesso, tarefas prioritárias, próximas execuções e actividade recente, mantendo a lista detalhada na mesma página.
+- Um painel operacional com a saúde do agendador, totais de execução das últimas 24 horas, taxa de sucesso, tarefas prioritárias, próximas execuções e actividade recente, com a gestão detalhada numa página separada.
 - Validação rigorosa de payloads de tarefas, expressões cron, variáveis de ambiente, importações e pedidos de recuperação.
 - Perfis SMTP exclusivos do servidor: os registos das tarefas guardam apenas `profileId` e política de envio, nunca credenciais de correio.
 - Alerta de falha por tarefa após N falhas consecutivas, com intervalo entre alertas e reinício quando uma execução tem sucesso, para que uma má tarde não se torne cem emails nem uma falha transitória se torne um alerta.
@@ -29,7 +29,7 @@ Este fork estende a interface visual original de gestão de crontab com controlo
 
 ### Painel operacional e lista de tarefas
 
-A página inicial responde primeiro às questões operacionais: se o agendador está saudável, o que correu nas últimas 24 horas, que tarefas exigem atenção e o que vai executar a seguir. A tabela de tarefas pesquisável e filtrável mantém-se imediatamente abaixo da visão geral.
+A página inicial responde primeiro às questões operacionais: se o agendador está saudável, o que correu nas últimas 24 horas, que tarefas exigem atenção e o que vai executar a seguir. A tabela de tarefas pesquisável e filtrável encontra-se na página própria acessível pelo menu Tarefas.
 
 ![Tema escuro com proprietário da tarefa, estado de publicação local e controlos operacionais](docs/images/task-list-dark.png)
 

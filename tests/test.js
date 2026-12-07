@@ -1729,7 +1729,7 @@ describe('Crontab UI', () => {
 
   describe('GET /', () => {
     it('should return the main page', async () => {
-      const res = await request(app).get('/');
+      const res = await request(app).get('/tasks');
       expect(res.status).toBe(200);
       expect(res.text).toContain('Crontab UI');
       expect(res.text).toContain('Scheduled tasks');
@@ -1773,8 +1773,8 @@ describe('Crontab UI', () => {
 
   describe('Interface language', () => {
     it('uses English by default and Portuguese when the locale cookie is set', async () => {
-      const english = await request(app).get('/');
-      const portuguese = await request(app).get('/').set('Cookie', 'crontab_ui_locale=pt');
+      const english = await request(app).get('/tasks');
+      const portuguese = await request(app).get('/tasks').set('Cookie', 'crontab_ui_locale=pt');
       expect(english.text).toContain('Scheduled tasks');
       expect(portuguese.text).toContain('Tarefas agendadas');
       expect(english.text).toContain('Switch to dark theme');
@@ -1789,7 +1789,7 @@ describe('Crontab UI', () => {
     });
 
     it('exposes root-relative locale routes to the browser', async () => {
-      const res = await request(app).get('/');
+      const res = await request(app).get('/tasks');
       expect(res.text).toContain('"locale":"/locale"');
     });
   });
@@ -1818,7 +1818,7 @@ describe('Crontab UI', () => {
     });
 
     it('should show the new job on the main page', async () => {
-      const res = await request(app).get('/');
+      const res = await request(app).get('/tasks');
       expect(res.status).toBe(200);
       expect(res.text).toContain('test-job');
       expect(res.text).toContain('echo hello');
@@ -1829,7 +1829,7 @@ describe('Crontab UI', () => {
     });
 
     it('uses distinct controls for manual execution and schedule deactivation', async () => {
-      const res = await request(app).get('/');
+      const res = await request(app).get('/tasks');
       expect(res.text).toContain('title="Run now without publishing"');
       expect(res.text).toContain('title="Disable scheduled task"');
       expect(res.text).toContain('class="bi bi-stop-fill"');
@@ -1880,7 +1880,7 @@ describe('Crontab UI', () => {
       const job = await createJob('panel-listing', 'echo panel-listing');
       expect(await runJob(job)).toBeFalsy();
       const execution = crontab.getLatestExecutions().find((item) => item.jobId === job._id);
-      const res = await request(app).get('/');
+      const res = await request(app).get('/tasks');
 
       expect(res.status).toBe(200);
       expect(res.text).toContain('Operations dashboard');
@@ -1905,6 +1905,20 @@ describe('Crontab UI', () => {
       expect(res.text).toMatch(/data-order="\d+"/);
     });
 
+    it('serves the dashboard and task list as separate pages', async () => {
+      const dashboard = await request(app).get('/').expect(200);
+      expect(dashboard.text).toContain('Operations dashboard');
+      expect(dashboard.text).toContain('Recent activity');
+      expect(dashboard.text).not.toContain('id="main_table"');
+      expect(dashboard.text).toContain('href="/tasks">Tasks</a>');
+      expect(dashboard.text).not.toContain('href="/#jobs-heading"');
+
+      const tasks = await request(app).get('/tasks').expect(200);
+      expect(tasks.text).toContain('Scheduled tasks');
+      expect(tasks.text).toContain('id="jobs-heading"');
+      expect(tasks.text).not.toContain('class="dashboard-section"');
+    });
+
     it('sorts the task list by last run and last modified timestamps', async () => {
       const older = await createJob('sort-older', 'echo sort-older');
       const newer = await createJob('sort-newer', 'echo sort-newer');
@@ -1912,7 +1926,7 @@ describe('Crontab UI', () => {
       const executions = crontab.getLatestExecutions();
       const newerRun = executions.find((item) => item.jobId === newer._id);
       expect(newerRun).toBeTruthy();
-      const res = await request(app).get('/');
+      const res = await request(app).get('/tasks');
 
       expect(res.status).toBe(200);
       expect(res.text).toContain(`data-order="${newerRun.startedAt}"`);
@@ -2176,7 +2190,7 @@ describe('Crontab UI', () => {
         schedule: '* * * * *', logging: false, mailing: { profileId: 'operations' },
       });
       expect(res.status).toBe(200);
-      const page = await request(app).get('/');
+      const page = await request(app).get('/tasks');
       expect(page.text).toContain('"profileId":"operations"');
       expect(page.text).not.toContain('mailer:password');
     });
@@ -2200,7 +2214,7 @@ describe('Crontab UI', () => {
     });
 
     it('renders only safe mail profile ids for task notifications', async () => {
-      const page = await request(app).get('/');
+      const page = await request(app).get('/tasks');
       expect(page.text).toContain('id="job-mail-profile"');
       expect(page.text).toContain('<option value="operations">operations</option>');
       expect(page.text).toContain('No email notification');
@@ -2225,7 +2239,7 @@ describe('Crontab UI', () => {
     let jobId;
 
     beforeAll(async () => {
-      const res = await request(app).get('/');
+      const res = await request(app).get('/tasks');
       const match = res.text.match(/stopJob\('([^']+)'\)/);
       jobId = match ? match[1] : null;
     });
@@ -2266,7 +2280,7 @@ describe('Crontab UI', () => {
 
   describe('POST /save (duplicate)', () => {
     it('should duplicate an existing job', async () => {
-      const page = await request(app).get('/');
+      const page = await request(app).get('/tasks');
       const match = page.text.match(/duplicateJob\('([^']+)'\)/);
       const jobId = match ? match[1] : null;
       if (!jobId) return;
@@ -2286,7 +2300,7 @@ describe('Crontab UI', () => {
         });
       expect(res.status).toBe(200);
 
-      const afterPage = await request(app).get('/');
+      const afterPage = await request(app).get('/tasks');
       expect(afterPage.text).toContain('test-job (copy)');
     });
   });
@@ -2312,7 +2326,7 @@ describe('Crontab UI', () => {
     });
 
     it('should only include active (non-stopped) jobs', async () => {
-      const page = await request(app).get('/');
+      const page = await request(app).get('/tasks');
       const match = page.text.match(/stopJob\('([^']+)'\)/);
       if (!match) return;
 
@@ -2320,7 +2334,7 @@ describe('Crontab UI', () => {
 
       const res = await request(app).get('/preview_crontab');
       const lines = res.text.trim().split('\n').filter((l) => l.includes('echo hello'));
-      const activePage = await request(app).get('/');
+      const activePage = await request(app).get('/tasks');
       const activeCount = (activePage.text.match(/stopJob\('/g) || []).length;
       expect(lines.length).toBe(activeCount);
 
@@ -2423,7 +2437,7 @@ describe('Crontab UI', () => {
         schedule: '* * * * *', logging: false, mailing: {},
       });
       expect(saved.status).toBe(200);
-      const page = await request(app).get('/');
+      const page = await request(app).get('/tasks');
       expect(page.text).not.toContain(payload);
       expect(page.text).toContain('\\u003cimg src=x onerror=alert(1)\\u003e');
     });
@@ -2472,7 +2486,7 @@ describe('Crontab UI', () => {
     let jobId;
 
     beforeAll(async () => {
-      const res = await request(app).get('/');
+      const res = await request(app).get('/tasks');
       const match = res.text.match(/deleteJob\('([^']+)'\)/);
       jobId = match ? match[1] : null;
     });
@@ -2486,7 +2500,7 @@ describe('Crontab UI', () => {
     });
 
     it('should remove the duplicated job too', async () => {
-      const page = await request(app).get('/');
+      const page = await request(app).get('/tasks');
       const match = page.text.match(/deleteJob\('([^']+)'\)/);
       if (!match) return;
       const res = await request(app)
@@ -2695,7 +2709,7 @@ describe('Crontab UI', () => {
 
   describe('Command textarea', () => {
     it('should render a textarea for the command field', async () => {
-      const res = await request(app).get('/');
+      const res = await request(app).get('/tasks');
       expect(res.text).toContain('<textarea');
       expect(res.text).toContain('id="job-command"');
     });
@@ -2890,7 +2904,7 @@ describe('Crontab UI', () => {
       const invalid = Buffer.from(JSON.stringify({ _id: 'invalid-upload', name: 'bad', command: {}, schedule: '* * * * *' }));
       const response = await request(app).post('/import').attach('import_file', invalid, 'invalid.db');
       expect(response.status).toBe(500);
-      const page = await request(app).get('/');
+      const page = await request(app).get('/tasks');
       expect(page.text).toContain('import-rollback-sentinel');
       expect(page.text).toContain('echo preserved');
     });
@@ -2944,7 +2958,7 @@ describe('Crontab UI', () => {
       expect(preview.text).toContain('<option value="operations">operations</option>');
       const restored = await request(app).post(`/restore_backup?db=${encodeURIComponent(backup)}`);
       expect(restored.status).toBe(200);
-      const page = await request(app).get('/');
+      const page = await request(app).get('/tasks');
       expect(page.text).toContain('recovery-job');
     });
 
@@ -2968,7 +2982,7 @@ describe('Crontab UI', () => {
       expect(restored).toMatchObject({
         _id: created._id, owner: 'restore-owner', createdBy: 'restore-creator', saved: true, needsPublishReview: true,
       });
-      const page = await request(app).get('/');
+      const page = await request(app).get('/tasks');
       expect(page.text).toContain('"needsPublishReview":true');
       expect(page.text).toContain('Review and publish');
     });
@@ -4077,17 +4091,17 @@ describe('Production transport configuration', () => {
     const sessionCookie = signedIn.headers['set-cookie'].find((value) => value.startsWith('crontab_ui_session='));
     expect(sessionCookie).not.toContain('; Secure');
     expect(sessionCookie).toContain('HttpOnly; SameSite=Strict');
-    await client.get('/').expect(200);
+    await client.get('/tasks').expect(200);
     const locale = await client.post('/locale').set('X-CSRF-Token', token).send({ locale: 'pt' }).expect(204);
     const localeCookie = locale.headers['set-cookie'].find((value) => value.startsWith('crontab_ui_locale='));
     expect(localeCookie).not.toContain('; Secure');
     expect(localeCookie).toContain('HttpOnly');
-    expect((await client.get('/').expect(200)).text).toContain('Tarefas agendadas');
-    expect((await client.get('/').expect(200)).text).toContain('<option value="pt" selected>');
-    await rawRequest(protectedApp).get('/').expect(401);
+    expect((await client.get('/tasks').expect(200)).text).toContain('Tarefas agendadas');
+    expect((await client.get('/tasks').expect(200)).text).toContain('<option value="pt" selected>');
+    await rawRequest(protectedApp).get('/tasks').expect(401);
     await client.post('/stop').send({}).expect(403);
     await client.post('/logout').set('X-CSRF-Token', token).expect(302);
-    await client.get('/').expect(401);
+    await client.get('/tasks').expect(401);
   });
 });
 
@@ -4612,11 +4626,11 @@ describe('SQLite user management API', () => {
 
     await adminRequest('patch', `/api/users/${admin.id}`).send({ revision: 1, active: false }).expect(409);
     const activeOperatorCookie = await cookieFor('etl.operator', 'replacement operator password');
-    await rawRequest(protectedApp).get('/').set('Cookie', activeOperatorCookie).expect(200);
+    await rawRequest(protectedApp).get('/tasks').set('Cookie', activeOperatorCookie).expect(200);
     const disabled = await adminRequest('post', `/api/users/${created.body.id}/deactivate`).send({ revision: 2 }).expect(200);
     expect(disabled.body).toMatchObject({ active: false, revision: 3 });
     await rawRequest(protectedApp).get('/api/users').set('Cookie', activeOperatorCookie).expect(401);
-    await rawRequest(protectedApp).get('/').set('Accept', 'text/html').set('Cookie', activeOperatorCookie).expect(302);
+    await rawRequest(protectedApp).get('/tasks').set('Accept', 'text/html').set('Cookie', activeOperatorCookie).expect(302);
     await adminRequest('post', `/api/users/${created.body.id}/activate`).send({ revision: 3 }).expect(200);
     await rawRequest(protectedApp).get('/api/users').set('Cookie', activeOperatorCookie).expect(401);
 
@@ -4629,7 +4643,7 @@ describe('SQLite user management API', () => {
       revision: 1, role: 'viewer',
     }).expect(200);
     await rawRequest(protectedApp).get('/api/users').set('Cookie', secondAdminCookie).expect(401);
-    await rawRequest(protectedApp).get('/').set('Accept', 'text/html').set('Cookie', secondAdminCookie).expect(302);
+    await rawRequest(protectedApp).get('/tasks').set('Accept', 'text/html').set('Cookie', secondAdminCookie).expect(302);
     const downgradedCookie = await cookieFor('second.admin', 'second administrator password');
     await rawRequest(protectedApp).get('/api/users').set('Cookie', downgradedCookie).expect(403);
     const auditText = fs.readFileSync(crontab.audit_file, 'utf8');
@@ -4727,7 +4741,7 @@ describe('Sign-in with a stored digest', () => {
 
     const client = rawRequest.agent(digestApp);
     expect((await attempt(client, { username: 'admin', password: 'correct-horse' })).status).toBe(302);
-    expect((await client.get('/')).status).toBe(200);
+    expect((await client.get('/tasks')).status).toBe(200);
   });
 });
 
@@ -5106,7 +5120,7 @@ describe('Administrative data boundaries', () => {
     const token = decodeURIComponent(cookie.split(';')[0].split('=').slice(1).join('='));
     await viewer.post('/login').set('Cookie', cookie).set('X-CSRF-Token', token)
       .send({ username: 'viewer', password: 'viewer-secret' }).expect(302);
-    const page = await viewer.get('/');
+    const page = await viewer.get('/tasks');
     expect(page.status).toBe(200);
     expect(page.text).not.toContain('ADMIN_ONLY_VALUE=not-for-viewers');
     expect(page.text).not.toContain('>Backups<');
@@ -5631,7 +5645,7 @@ describe('Run parameters through the manual run API', () => {
     })()`, browser);
     expect(JSON.parse(tokens)).toEqual(['--delete']);
 
-    const page = await request(app).get('/').expect(200);
+    const page = await request(app).get('/tasks').expect(200);
     for (const marker of ['vendor/run-parameter-rules.js', 'js/run-parameters.js', 'id="role-state"',
       'id="run-parameters-modal"', 'id="job-run-parameters"', 'id="job-add-run-parameter"']) {
       expect(page.text).toContain(marker);

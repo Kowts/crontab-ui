@@ -13,7 +13,7 @@ Transformar a página inicial numa vista operacional que permita responder rapid
 - que tarefas exigem atenção;
 - o que vai executar a seguir.
 
-A lista detalhada de tarefas continua na mesma página e preserva criação, edição, filtros, publicação, execução e histórico.
+A lista detalhada de tarefas fica na rota `/tasks` e preserva criação, edição, filtros, publicação, execução e histórico.
 
 ## 2. Fora do âmbito
 
@@ -26,7 +26,7 @@ A lista detalhada de tarefas continua na mesma página e preserva criação, edi
 
 | Decisão | Justificação |
 | --- | --- |
-| O painel e a tabela partilham a página inicial | Preserva bookmarks, fluxos existentes e acesso directo à gestão detalhada |
+| O painel e a tabela usam rotas distintas | O menu navega entre páginas completas, sem âncoras ou scroll entre secções |
 | A janela principal é de 24 horas | Distingue saúde operacional recente de estatísticas históricas sem nova retenção |
 | As métricas usam apenas tarefas visíveis pelo utilizador | O painel respeita a autorização existente e não cria uma fuga administrativa |
 | O servidor calcula as agregações | Evita transferir histórico completo e mantém IDs, runtime e parâmetros no backend |
@@ -61,7 +61,7 @@ A página apresenta, por esta ordem:
 3. métricas operacionais;
 4. tarefas que requerem atenção e próximas execuções;
 5. actividade recente;
-6. configuração global e tabela existente.
+6. ligação à página `/tasks`, onde continuam a configuração global e a tabela.
 
 O layout adapta-se de cinco colunas a uma coluna. Estados positivos, negativos e desconhecidos usam cor, texto e ícone, sem depender apenas da cor. A animação do indicador respeita `prefers-reduced-motion`.
 

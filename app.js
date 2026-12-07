@@ -342,11 +342,9 @@ function auditOperation(operation, resource = () => ({})) {
   };
 }
 
-app.get(routes.root, requireRole('viewer'), (req, res) => {
+function visibleJobs(req, callback) {
   crontab.crontabs((docs) => {
     docs = docs.filter((job) => canAccessJob(req, job, 'read'));
-    const currentRole = app.locals.authEnabled ? roleForRequest(req) : 'admin';
-    const isAdmin = currentRole === 'admin';
     docs = docs.map((job) => ({
       ...job,
       permissions: {
@@ -356,92 +354,108 @@ app.get(routes.root, requireRole('viewer'), (req, res) => {
     }));
     const latestExecutions = new Map(crontab.getLatestExecutions().map((execution) => [execution.jobId, execution]));
     docs = docs.map((job) => ({ ...job, lastRun: latestExecutions.get(job._id) || null }));
-    const jobNames = new Map(docs.map((job) => [job._id, job.name || job._id]));
-    const failureCounts = crontab.countConsecutiveFailuresByJob(docs.map((job) => job._id));
-    const executionDashboard = crontab.getExecutionDashboard(
-      docs.map((job) => job._id), Date.now() - (24 * 60 * 60 * 1000), 8,
-    );
-    const upcoming = docs
-      .filter((job) => !job.stopped)
-      .map((job) => ({ id: job._id, name: job.name || job._id, nextRun: crontab.getNextScheduledRun(job) }))
-      .filter((job) => job.nextRun)
-      .sort((left, right) => left.nextRun.localeCompare(right.nextRun))
-      .slice(0, 5);
-    const attention = docs
-      .map((job) => ({
-        id: job._id,
-        name: job.name || job._id,
-        stopped: job.stopped,
-        lastRun: job.lastRun ? {
-          status: job.lastRun.status,
-          completedAt: job.lastRun.completedAt,
-        } : null,
-        consecutiveFailures: failureCounts[job._id] || 0,
-      }))
-      .filter((job) => (job.lastRun && job.lastRun.status !== 'completed')
-        || job.consecutiveFailures > 0
-        || (!job.lastRun && !job.stopped))
-      .sort((left, right) => {
-        const byFailures = right.consecutiveFailures - left.consecutiveFailures;
-        if (byFailures) return byFailures;
-        return (right.lastRun?.completedAt || 0) - (left.lastRun?.completedAt || 0);
-      })
-      .slice(0, 5);
-    const scheduler = currentSchedulerHealth();
-    const targets = crontab.listExecutionTargets();
-    const agentTarget = targets.find((target) => target.id === 'ubuntu-local');
-    const environments = isAdmin ? crontab.listExecutionEnvironments({ limit: 100 }) : [];
-    const dashboard = {
-      updatedAt: Date.now(),
-      tasks: {
-        total: docs.length,
-        active: docs.filter((job) => !job.stopped).length,
-        stopped: docs.filter((job) => job.stopped).length,
-      },
-      executions: {
-        ...executionDashboard,
-        recent: executionDashboard.recent.map((execution) => ({
-          jobId: execution.jobId,
-          jobName: jobNames.get(execution.jobId) || execution.jobId,
-          trigger: execution.trigger,
-          status: execution.status,
-          durationMs: execution.durationMs,
-          completedAt: execution.completedAt,
-        })),
-      },
-      upcoming,
-      attention,
-      scheduler,
-      environments: isAdmin ? {
-        total: environments.length,
-        valid: environments.filter((environment) => environment.validationStatus === 'valid').length,
-        enabled: environments.filter((environment) => environment.enabled).length,
-        unavailable: environments.filter((environment) =>
-          ['invalid', 'unavailable'].includes(environment.validationStatus)).length,
-      } : null,
-      agent: agentTarget
-        ? {
-          status: agentTarget.healthStatus,
-          version: agentTarget.agentVersion,
-        } : null,
-    };
-    res.render('index', {
-      routes: serializeForHtml(routes),
-      crontabs: serializeForHtml(docs),
-      dashboard: serializeForHtml(dashboard),
-      backups: isAdmin ? crontab.get_backup_names() : [],
-      env: serializeForHtml(isAdmin ? crontab.get_env() : ''),
-      currentRole,
-      authProvider: app.locals.authProvider,
-      currentPage: 'tasks',
-      canManageTasks: canManageTasks(req),
-      canExecuteTasks: canExecuteTasks(req),
-      dayjs,
-      messages: serializeForHtml(dictionaries[res.locals.locale]),
-      mailProfileIds: listProfileIds(),
-      csrfToken: req.csrfToken || '',
-    });
+    callback(docs);
   });
+}
+
+function operationsDashboard(docs, isAdmin) {
+  const jobNames = new Map(docs.map((job) => [job._id, job.name || job._id]));
+  const failureCounts = crontab.countConsecutiveFailuresByJob(docs.map((job) => job._id));
+  const executionDashboard = crontab.getExecutionDashboard(
+    docs.map((job) => job._id), Date.now() - (24 * 60 * 60 * 1000), 8,
+  );
+  const upcoming = docs
+    .filter((job) => !job.stopped)
+    .map((job) => ({ id: job._id, name: job.name || job._id, nextRun: crontab.getNextScheduledRun(job) }))
+    .filter((job) => job.nextRun)
+    .sort((left, right) => left.nextRun.localeCompare(right.nextRun))
+    .slice(0, 5);
+  const attention = docs
+    .map((job) => ({
+      id: job._id,
+      name: job.name || job._id,
+      stopped: job.stopped,
+      lastRun: job.lastRun ? {
+        status: job.lastRun.status,
+        completedAt: job.lastRun.completedAt,
+      } : null,
+      consecutiveFailures: failureCounts[job._id] || 0,
+    }))
+    .filter((job) => (job.lastRun && job.lastRun.status !== 'completed')
+      || job.consecutiveFailures > 0
+      || (!job.lastRun && !job.stopped))
+    .sort((left, right) => {
+      const byFailures = right.consecutiveFailures - left.consecutiveFailures;
+      if (byFailures) return byFailures;
+      return (right.lastRun?.completedAt || 0) - (left.lastRun?.completedAt || 0);
+    })
+    .slice(0, 5);
+  const targets = crontab.listExecutionTargets();
+  const agentTarget = targets.find((target) => target.id === 'ubuntu-local');
+  const environments = isAdmin ? crontab.listExecutionEnvironments({ limit: 100 }) : [];
+  return {
+    updatedAt: Date.now(),
+    tasks: {
+      total: docs.length,
+      active: docs.filter((job) => !job.stopped).length,
+      stopped: docs.filter((job) => job.stopped).length,
+    },
+    executions: {
+      ...executionDashboard,
+      recent: executionDashboard.recent.map((execution) => ({
+        jobId: execution.jobId,
+        jobName: jobNames.get(execution.jobId) || execution.jobId,
+        trigger: execution.trigger,
+        status: execution.status,
+        durationMs: execution.durationMs,
+        completedAt: execution.completedAt,
+      })),
+    },
+    upcoming,
+    attention,
+    scheduler: currentSchedulerHealth(),
+    environments: isAdmin ? {
+      total: environments.length,
+      valid: environments.filter((environment) => environment.validationStatus === 'valid').length,
+      enabled: environments.filter((environment) => environment.enabled).length,
+      unavailable: environments.filter((environment) =>
+        ['invalid', 'unavailable'].includes(environment.validationStatus)).length,
+    } : null,
+    agent: agentTarget ? { status: agentTarget.healthStatus, version: agentTarget.agentVersion } : null,
+  };
+}
+
+function taskPageContext(req, res, docs, currentPage) {
+  const currentRole = app.locals.authEnabled ? roleForRequest(req) : 'admin';
+  const isAdmin = currentRole === 'admin';
+  return {
+    routes: serializeForHtml(routes),
+    crontabs: serializeForHtml(docs),
+    backups: isAdmin ? crontab.get_backup_names() : [],
+    env: serializeForHtml(isAdmin ? crontab.get_env() : ''),
+    currentRole,
+    authProvider: app.locals.authProvider,
+    currentPage,
+    canManageTasks: canManageTasks(req),
+    canExecuteTasks: canExecuteTasks(req),
+    dayjs,
+    messages: serializeForHtml(dictionaries[res.locals.locale]),
+    mailProfileIds: listProfileIds(),
+    csrfToken: req.csrfToken || '',
+  };
+}
+
+app.get(routes.root, requireRole('viewer'), (req, res) => {
+  visibleJobs(req, (docs) => {
+    const currentRole = app.locals.authEnabled ? roleForRequest(req) : 'admin';
+    const context = taskPageContext(req, res, docs, 'dashboard');
+    context.dashboard = serializeForHtml(operationsDashboard(docs, currentRole === 'admin'));
+    res.render('index', context);
+  });
+});
+
+app.get(routes.tasks_ui, requireRole('viewer'), (req, res) => {
+  visibleJobs(req, (docs) => res.render('index', taskPageContext(req, res, docs, 'tasks')));
 });
 
 app.get(routes.execution_environments_ui, requireRole('admin'), (req, res) => {

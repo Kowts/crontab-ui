@@ -13,7 +13,7 @@ Web-based cron job management with access controls, backups, auditing, and execu
 This fork extends the original visual crontab management interface with production-oriented operational controls:
 
 - Role-based access control (RBAC), task ownership, and server-enforced permissions for administrative operations.
-- An operational dashboard with scheduler health, 24-hour execution totals, success rate, priority tasks, upcoming runs, and recent activity, while keeping the detailed task list on the same page.
+- An operational dashboard with scheduler health, 24-hour execution totals, success rate, priority tasks, upcoming runs, and recent activity, with detailed task management on a separate page.
 - Strict validation for task payloads, cron expressions, environment variables, imports, and recovery requests.
 - Server-only SMTP profiles: task records store only a `profileId` and delivery policy, never mail credentials.
 - Per-task failure alerting after N consecutive failures, with a cooldown and a clear-on-success reset, so one bad afternoon does not become a hundred emails and a transient failure does not become an alert.
@@ -29,7 +29,7 @@ This fork extends the original visual crontab management interface with producti
 
 ### Operations dashboard and task overview
 
-The landing page answers the operational questions first: whether the scheduler is healthy, what ran in the last 24 hours, which tasks need attention, and what will run next. The existing searchable and filterable task table remains immediately below the overview.
+The landing page answers the operational questions first: whether the scheduler is healthy, what ran in the last 24 hours, which tasks need attention, and what will run next. The searchable and filterable task table has its own page in the Tasks navigation menu.
 
 ![Dark theme task overview with filters, showing task ownership, publication state, and operation controls](docs/images/task-list-dark.png)
 
