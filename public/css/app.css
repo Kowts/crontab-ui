@@ -92,13 +92,13 @@ body.app-body {
 .dashboard-task-list { margin: 0; padding: 0; list-style: none; }
 .dashboard-task-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .8rem; min-height: 4.3rem; padding: .85rem 1.2rem; border-bottom: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent); }
 .dashboard-task-list li:last-child { border-bottom: 0; }
-.dashboard-task-list strong, .dashboard-task-list span { display: block; }
+.dashboard-task-list strong, .dashboard-task-list div > span { display: block; }
 .dashboard-task-list strong { overflow: hidden; color: var(--app-ink); font-size: .9rem; font-weight: 680; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-task-list div > span { margin-top: .22rem; color: var(--app-muted); font-size: .77rem; }
 .dashboard-task-list time { color: var(--app-muted); font-family: ui-monospace, "Cascadia Code", monospace; font-size: .75rem; white-space: nowrap; }
 .dashboard-task-dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--app-muted); }
 .dashboard-task-dot.is-failed { background: #d44555; box-shadow: 0 0 0 4px rgba(212,69,85,.1); }
-.dashboard-sequence { display: grid; place-items: center; width: 1.55rem; height: 1.55rem; border: 1px solid var(--app-border); border-radius: 50%; color: var(--app-muted); font-family: ui-monospace, "Cascadia Code", monospace; font-size: .68rem; }
+.dashboard-sequence { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; flex: 0 0 auto; border: 1px solid var(--app-border); border-radius: 50%; color: var(--app-muted); font-family: ui-monospace, "Cascadia Code", monospace; font-size: .72rem; font-weight: 750; line-height: 1; text-align: center; }
 .dashboard-upcoming-list li:first-child .dashboard-sequence { color: var(--app-primary); border-color: color-mix(in srgb, var(--app-primary) 50%, var(--app-border)); background: color-mix(in srgb, var(--app-primary) 8%, transparent); }
 .dashboard-panel-empty { display: grid; place-items: center; min-height: 12rem; padding: 2rem; color: var(--app-muted); text-align: center; }
 .dashboard-panel-empty i { margin-bottom: .5rem; font-size: 1.5rem; }
