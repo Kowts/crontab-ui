@@ -1186,6 +1186,50 @@ describe('Crontab UI', () => {
         fs.rmSync(file, { force: true });
       }
     });
+
+    it('aggregates dashboard executions only for the requested tasks and period', () => {
+      const file = path.join(testDbPath, `dashboard-executions-${crypto.randomUUID()}.db`);
+      const datastore = new SqliteDatastore({ filename: file });
+      try {
+        datastore.createExecution({
+          operationId: 'dashboard-success', jobId: 'dashboard-visible', trigger: 'scheduled',
+          status: 'completed', startedAt: 19_990, completedAt: 20_000, durationMs: 1000,
+        });
+        datastore.createExecution({
+          operationId: 'dashboard-failure', jobId: 'dashboard-visible', trigger: 'manual',
+          status: 'failed', startedAt: 19_000, completedAt: 19_500, durationMs: 2000,
+        });
+        datastore.createExecution({
+          operationId: 'dashboard-hidden', jobId: 'dashboard-hidden', trigger: 'scheduled',
+          status: 'completed', startedAt: 20_100, completedAt: 20_200, durationMs: 9000,
+        });
+        datastore.createExecution({
+          operationId: 'dashboard-old', jobId: 'dashboard-visible', trigger: 'scheduled',
+          status: 'completed', startedAt: 1, completedAt: 2, durationMs: 5000,
+        });
+        datastore.createExecution({
+          operationId: 'dashboard-recovery', jobId: 'dashboard-failing', trigger: 'scheduled',
+          status: 'completed', startedAt: 20_300, completedAt: 20_400,
+        });
+        datastore.createExecution({
+          operationId: 'dashboard-regression', jobId: 'dashboard-failing', trigger: 'scheduled',
+          status: 'failed', startedAt: 20_500, completedAt: 20_600,
+        });
+        expect(datastore.getExecutionDashboard(['dashboard-visible'], 10_000, 1)).toEqual({
+          total: 2,
+          completed: 1,
+          failed: 1,
+          averageDurationMs: 1500,
+          recent: [expect.objectContaining({ operationId: 'dashboard-success', jobId: 'dashboard-visible' })],
+        });
+        expect(datastore.countConsecutiveFailuresByJob(
+          ['dashboard-visible', 'dashboard-hidden', 'dashboard-failing'],
+        )).toEqual({ 'dashboard-failing': 1 });
+      } finally {
+        datastore.close();
+        fs.rmSync(file, { force: true });
+      }
+    });
   });
 
   describe('Execution environment schema migration', () => {
@@ -1839,6 +1883,10 @@ describe('Crontab UI', () => {
       const res = await request(app).get('/');
 
       expect(res.status).toBe(200);
+      expect(res.text).toContain('Operations dashboard');
+      expect(res.text).toContain('Runs in 24 hours');
+      expect(res.text).toContain('Recent activity');
+      expect(res.text).toContain('Upcoming executions');
       expect(res.text).toContain('<th>Last run</th>');
       expect(res.text).toContain(`datetime="${new Date(execution.startedAt).toISOString()}"`);
       expect(res.text).toContain('class="bi bi-three-dots"');

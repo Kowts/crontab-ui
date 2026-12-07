@@ -858,6 +858,9 @@ exports.getExecutionPanel = (job) => ({
 });
 
 exports.getLatestExecutions = () => db.listLatestExecutions();
+exports.getExecutionDashboard = (jobIds, since, limit) => db.getExecutionDashboard(jobIds, since, limit);
+exports.countConsecutiveFailuresByJob = (jobIds) => db.countConsecutiveFailuresByJob(jobIds);
+exports.getNextScheduledRun = nextScheduledRun;
 
 // options.parameters: values submitted for the task's run parameters.
 // options.authorizeParameters(resolved): throws to refuse the run, e.g. for role or confirmation checks.

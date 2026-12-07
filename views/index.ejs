@@ -30,26 +30,134 @@
 <% const canRunJobs = canExecuteTasks; %>
 <% const isAdmin = currentRole === 'admin'; %>
 <% const jobs = JSON.parse(crontabs); %>
+<% const overview = JSON.parse(dashboard); %>
 <% const hasJobs = jobs.length > 0; %>
 <% const hasUnsavedChanges = jobs.some(function(job) { return !job.saved || job.needsPublishReview; }); %>
 <% function lastResult(job) { if (!job.lastRun) return 'never'; if (job.lastRun.status === 'completed') return 'success'; if (job.lastRun.status === 'running' || job.lastRun.status === 'pending') return 'running'; return 'error'; } %>
 <% function accessLabel(job) { if (job.permissions.write) return 'manageAndRun'; if (job.permissions.execute) return 'runOnly'; return 'viewOnly'; } %>
+<% function compactDuration(milliseconds) { if (milliseconds === null || milliseconds === undefined) return '—'; if (milliseconds < 1000) return milliseconds + ' ms'; if (milliseconds < 60000) return (milliseconds / 1000).toFixed(milliseconds < 10000 ? 1 : 0) + ' s'; return (milliseconds / 60000).toFixed(1) + ' min'; } %>
+<% const schedulerHealthy = overview.scheduler.monitored && overview.scheduler.running === true; %>
+<% const schedulerDegraded = overview.scheduler.monitored && overview.scheduler.running === false; %>
+<% const executionSuccessRate = overview.executions.total ? Math.round((overview.executions.completed / overview.executions.total) * 100) : 0; %>
 <%- include('navbar.ejs') -%>
 
 <main class="app-shell">
-  <div class="breadcrumb-lite"><%= t('administration') %> <span>/</span> <%= t('scheduledTasks') %></div>
+  <div class="breadcrumb-lite"><%= t('administration') %> <span>/</span> <%= t('dashboard') %></div>
   <header class="page-heading">
     <div>
-      <h1><%= t('scheduledTasks') %></h1>
-      <p><%= t('manageDescription') %></p>
+      <h1><%= t('dashboard') %></h1>
+      <p><%= t('dashboardDescription') %></p>
     </div>
     <div class="page-actions">
-      <button type="button" class="btn btn-outline-secondary" data-action="preview"><i class="bi bi-code-square me-1"></i> <%= t('previewCrontab') %></button>
+      <a class="btn btn-outline-secondary" href="#jobs-heading"><i class="bi bi-list-task me-1" aria-hidden="true"></i> <%= t('dashboardViewTasks') %></a>
+      <button type="button" class="btn btn-outline-secondary" id="dashboard-refresh"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i> <%= t('dashboardRefresh') %></button>
       <% if (canManageJobs) { %>
         <button type="button" class="btn btn-primary" data-action="new-job"><i class="bi bi-plus-lg me-1"></i> <%= t('newTask') %></button>
       <% } %>
     </div>
   </header>
+
+  <section class="dashboard-section" aria-label="<%= t('dashboard') %>">
+    <div class="dashboard-status-bar <%= schedulerDegraded ? 'dashboard-status-alert' : schedulerHealthy ? 'dashboard-status-healthy' : 'dashboard-status-unknown' %>">
+      <div class="dashboard-status-main">
+        <span class="dashboard-live-indicator <%= schedulerHealthy ? 'is-healthy' : schedulerDegraded ? 'is-degraded' : 'is-unknown' %>" aria-hidden="true"></span>
+        <div>
+          <strong><%= schedulerHealthy ? t('dashboardSchedulerHealthy') : schedulerDegraded ? t('dashboardSchedulerDegraded') : t('dashboardSchedulerUnmonitored') %></strong>
+          <span><% if (overview.scheduler.lastReload && overview.scheduler.lastReload.reloadedAt) { %><%= t('dashboardLastReload', { time: dayjs(overview.scheduler.lastReload.reloadedAt).fromNow() }) %><% } else { %><%= t('dashboardReloadNever') %><% } %></span>
+        </div>
+      </div>
+      <div class="dashboard-status-meta">
+        <% if (overview.agent) { %><span class="<%= overview.agent.status === 'online' ? 'text-success-emphasis' : 'text-muted' %>"><i class="bi <%= overview.agent.status === 'online' ? 'bi-plug-fill' : 'bi-plug' %> me-1" aria-hidden="true"></i><%= t(overview.agent.status === 'online' ? 'dashboardAgentOnline' : 'dashboardAgentUnavailable') %></span><% } %>
+        <span class="text-muted"><i class="bi bi-clock-history me-1" aria-hidden="true"></i><%= t('dashboardUpdated', { time: dayjs(new Date(overview.updatedAt)).fromNow() }) %></span>
+      </div>
+    </div>
+
+    <div class="dashboard-metrics">
+      <article class="dashboard-metric">
+        <span class="dashboard-metric-icon metric-icon-blue"><i class="bi bi-calendar3" aria-hidden="true"></i></span>
+        <div><span class="dashboard-metric-label"><%= t('dashboardTotalTasks') %></span><strong><%= overview.tasks.total %></strong><small><%= overview.tasks.active %> <%= t('active').toLowerCase() %> · <%= t('dashboardPausedTasks', { count: overview.tasks.stopped }) %></small></div>
+      </article>
+      <article class="dashboard-metric">
+        <span class="dashboard-metric-icon metric-icon-cyan"><i class="bi bi-lightning-charge" aria-hidden="true"></i></span>
+        <div><span class="dashboard-metric-label"><%= t('dashboardRuns24h') %></span><strong><%= overview.executions.total %></strong><small><%= t('dashboardWithinDay') %></small></div>
+      </article>
+      <article class="dashboard-metric">
+        <span class="dashboard-metric-icon metric-icon-green"><i class="bi bi-check2-circle" aria-hidden="true"></i></span>
+        <div><span class="dashboard-metric-label"><%= t('dashboardSuccessRate') %></span><strong><%= overview.executions.total ? executionSuccessRate + '%' : '—' %></strong><small><%= overview.executions.total ? overview.executions.completed + ' / ' + overview.executions.total : t('dashboardNoRuns') %></small></div>
+      </article>
+      <article class="dashboard-metric">
+        <span class="dashboard-metric-icon metric-icon-amber"><i class="bi bi-stopwatch" aria-hidden="true"></i></span>
+        <div><span class="dashboard-metric-label"><%= t('duration') %></span><strong><%= compactDuration(overview.executions.averageDurationMs) %></strong><small><%= t('dashboardAverageDuration', { duration: compactDuration(overview.executions.averageDurationMs) }) %></small></div>
+      </article>
+      <% if (overview.environments) { %>
+      <article class="dashboard-metric">
+        <span class="dashboard-metric-icon metric-icon-violet"><i class="bi bi-cpu" aria-hidden="true"></i></span>
+        <div><span class="dashboard-metric-label"><%= t('dashboardEnvironments') %></span><strong><%= overview.environments.total %></strong><small><%= t('dashboardEnvironmentSummary', { valid: overview.environments.valid, enabled: overview.environments.enabled }) %></small></div>
+      </article>
+      <% } %>
+    </div>
+
+    <div class="dashboard-grid">
+      <article class="dashboard-panel dashboard-panel-attention">
+        <div class="dashboard-panel-heading">
+          <div><span class="dashboard-kicker"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i><%= t('dashboardAttention') %></span><h2><%= overview.attention.length %></h2></div>
+        </div>
+        <% if (overview.attention.length) { %>
+          <ol class="dashboard-task-list">
+            <% overview.attention.forEach(function(item) { %>
+              <li>
+                <span class="dashboard-task-dot <%= item.consecutiveFailures ? 'is-failed' : 'is-muted' %>" aria-hidden="true"></span>
+                <div><strong><%= item.name %></strong><span><%= item.consecutiveFailures ? t('dashboardFailedRuns', { count: item.consecutiveFailures }) : item.lastRun ? t('dashboardLatestFailure') : t('dashboardNeverRun') %></span></div>
+                <% if (item.lastRun) { %><time datetime="<%= new Date(item.lastRun.completedAt).toISOString() %>"><%= dayjs(new Date(item.lastRun.completedAt)).fromNow() %></time><% } %>
+              </li>
+            <% }); %>
+          </ol>
+        <% } else { %><div class="dashboard-panel-empty"><i class="bi bi-check-circle" aria-hidden="true"></i><p><%= t('dashboardAttentionEmpty') %></p></div><% } %>
+      </article>
+
+      <article class="dashboard-panel">
+        <div class="dashboard-panel-heading">
+          <div><span class="dashboard-kicker"><i class="bi bi-fast-forward me-1" aria-hidden="true"></i><%= t('dashboardUpcoming') %></span><h2><%= overview.upcoming.length %></h2></div>
+        </div>
+        <% if (overview.upcoming.length) { %>
+          <ol class="dashboard-task-list dashboard-upcoming-list">
+            <% overview.upcoming.forEach(function(item, index) { %>
+              <li>
+                <span class="dashboard-sequence"><%= index + 1 %></span>
+                <div><strong><%= item.name %></strong><span><%= dayjs(item.nextRun).fromNow() %></span></div>
+                <time datetime="<%= item.nextRun %>"><%= dayjs(item.nextRun).format(locale === 'pt' ? 'DD MMM, HH:mm' : 'MMM DD, HH:mm') %></time>
+              </li>
+            <% }); %>
+          </ol>
+        <% } else { %><div class="dashboard-panel-empty"><i class="bi bi-calendar-x" aria-hidden="true"></i><p><%= t('dashboardUpcomingEmpty') %></p></div><% } %>
+      </article>
+    </div>
+
+    <article class="dashboard-panel dashboard-activity">
+      <div class="dashboard-panel-heading">
+        <div><span class="dashboard-kicker"><i class="bi bi-activity me-1" aria-hidden="true"></i><%= t('dashboardRecentActivity') %></span></div>
+        <span class="dashboard-window"><%= t('dashboardWithinDay') %></span>
+      </div>
+      <% if (overview.executions.recent.length) { %>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th><%= t('tasks') %></th><th><%= t('when') %></th><th><%= t('trigger') %></th><th><%= t('duration') %></th><th><%= t('result') %></th></tr></thead>
+            <tbody>
+              <% overview.executions.recent.forEach(function(execution) { %>
+                <tr>
+                  <td><strong><%= execution.jobName %></strong></td>
+                  <td><time datetime="<%= new Date(execution.completedAt).toISOString() %>" title="<%= new Date(execution.completedAt).toLocaleString() %>"><%= dayjs(new Date(execution.completedAt)).fromNow() %></time></td>
+                  <td><span class="dashboard-trigger"><%= t(execution.trigger === 'manual' ? 'dashboardManual' : 'dashboardScheduled') %></span></td>
+                  <td><%= compactDuration(execution.durationMs) %></td>
+                  <td><span class="dashboard-result <%= execution.status === 'completed' ? 'is-success' : 'is-failure' %>"><i class="bi <%= execution.status === 'completed' ? 'bi-check-circle-fill' : 'bi-x-circle-fill' %> me-1" aria-hidden="true"></i><%= t(execution.status === 'completed' ? 'succeeded' : 'failed') %></span></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %><div class="dashboard-panel-empty"><i class="bi bi-activity" aria-hidden="true"></i><p><%= t('dashboardRecentEmpty') %></p></div><% } %>
+    </article>
+  </section>
 
   <% if (isAdmin) { %>
     <section class="app-card" aria-labelledby="environment-heading">

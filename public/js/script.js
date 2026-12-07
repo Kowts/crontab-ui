@@ -48,6 +48,8 @@ function initPage() {
   }
 
   $.ajaxSetup({ headers: { 'X-CSRF-Token': csrfToken() } });
+  var dashboardRefresh = document.getElementById('dashboard-refresh');
+  if (dashboardRefresh) dashboardRefresh.addEventListener('click', function() { window.location.reload(); });
   loadExecutionEnvironments();
   var executionMode = document.getElementById('job-execution-mode');
   if (executionMode) executionMode.addEventListener('change', function() { setJobExecutionMode(executionMode.value); });
