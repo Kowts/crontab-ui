@@ -98,6 +98,11 @@ body.app-body {
 .dashboard-task-list time { color: var(--app-muted); font-family: ui-monospace, "Cascadia Code", monospace; font-size: .75rem; white-space: nowrap; }
 .dashboard-task-dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--app-muted); }
 .dashboard-task-dot.is-failed { background: #d44555; box-shadow: 0 0 0 4px rgba(212,69,85,.1); }
+.dashboard-task-dot.is-overdue { background: #d44555; box-shadow: 0 0 0 4px rgba(212,69,85,.1); }
+.dashboard-task-dot.is-pending { background: #d18a09; box-shadow: 0 0 0 4px rgba(209,138,9,.1); }
+.dashboard-not-run-today { margin-bottom: 1rem; }
+.dashboard-not-run-list li.is-overdue { background: linear-gradient(90deg, rgba(212,69,85,.045), transparent 55%); }
+.dashboard-not-run-list li.is-pending { background: linear-gradient(90deg, rgba(209,138,9,.045), transparent 55%); }
 .dashboard-sequence { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; flex: 0 0 auto; border: 1px solid var(--app-border); border-radius: 50%; color: var(--app-muted); font-family: ui-monospace, "Cascadia Code", monospace; font-size: .72rem; font-weight: 750; line-height: 1; text-align: center; }
 .dashboard-upcoming-list li:first-child .dashboard-sequence { color: var(--app-primary); border-color: color-mix(in srgb, var(--app-primary) 50%, var(--app-border)); background: color-mix(in srgb, var(--app-primary) 8%, transparent); }
 .dashboard-panel-empty { display: grid; place-items: center; min-height: 12rem; padding: 2rem; color: var(--app-muted); text-align: center; }

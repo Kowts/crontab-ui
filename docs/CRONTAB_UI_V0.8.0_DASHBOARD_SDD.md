@@ -12,6 +12,7 @@ Transformar a página inicial numa vista operacional que permita responder rapid
 - que execuções ocorreram nas últimas 24 horas;
 - que tarefas exigem atenção;
 - o que vai executar a seguir.
+- que tarefas agendadas para hoje ainda não iniciaram.
 
 A lista detalhada de tarefas fica na rota `/tasks` e preserva criação, edição, filtros, publicação, execução e histórico.
 
@@ -50,6 +51,7 @@ A lista detalhada de tarefas fica na rota `/tasks` e preserva criação, ediçã
 - até cinco tarefas que exigem atenção;
 - estado observado do scheduler;
 - estado do agente Ubuntu;
+- tarefas activas com ocorrência hoje e sem execução agendada iniciada hoje;
 - resumo dos ambientes, apenas para administradores.
 
 ## 5. Interface
@@ -60,10 +62,13 @@ A página do dashboard apresenta, por esta ordem:
 2. faixa de saúde;
 3. métricas operacionais;
 4. tarefas que requerem atenção e próximas execuções;
-5. actividade recente;
-6. ligação à página `/tasks`, onde continuam a configuração global e a tabela.
+5. tarefas agendadas sem execução hoje, separando atrasos de ocorrências futuras;
+6. actividade recente;
+7. ligação à página `/tasks`, onde continuam a configuração global e a tabela.
 
 Os templates `dashboard.ejs` e `index.ejs` não partilham as secções de conteúdo: a rota `/` não serializa `crontabs` para HTML nem inclui os modais e controlos de tarefas.
+
+Uma tarefa conta como executada hoje apenas quando tem uma execução com `trigger=scheduled` iniciada desde o início do dia local. Execuções manuais não satisfazem o agendamento. `@reboot`, tarefas pausadas e horários sem ocorrência no dia são excluídos.
 
 O layout adapta-se de cinco colunas a uma coluna. Estados positivos, negativos e desconhecidos usam cor, texto e ícone, sem depender apenas da cor. A animação do indicador respeita `prefers-reduced-motion`.
 

@@ -842,6 +842,26 @@ function nextScheduledRun(job) {
   }
 }
 
+function scheduledDayState(job, now = new Date()) {
+  if (job.stopped || job.schedule === '@reboot') return null;
+  const current = now instanceof Date ? now : new Date(now);
+  const dayStart = new Date(current.getFullYear(), current.getMonth(), current.getDate());
+  const nextDay = new Date(current.getFullYear(), current.getMonth(), current.getDate() + 1);
+  try {
+    const firstToday = CronExpressionParser.parse(job.schedule, {
+      currentDate: new Date(dayStart.getTime() - 1),
+    }).next().toDate();
+    if (firstToday >= nextDay) return null;
+    const latestDue = CronExpressionParser.parse(job.schedule, { currentDate: current }).prev().toDate();
+    if (latestDue >= dayStart) {
+      return { scheduledAt: latestDue.toISOString(), overdue: true };
+    }
+    return { scheduledAt: firstToday.toISOString(), overdue: false };
+  } catch (_error) {
+    return null;
+  }
+}
+
 // The panel reads in one call what would otherwise need a run record, the job document, and a
 // cron calculation per task. Output paths are never included: the history is a health summary.
 exports.getExecutionPanel = (job) => ({
@@ -860,7 +880,9 @@ exports.getExecutionPanel = (job) => ({
 exports.getLatestExecutions = () => db.listLatestExecutions();
 exports.getExecutionDashboard = (jobIds, since, limit) => db.getExecutionDashboard(jobIds, since, limit);
 exports.countConsecutiveFailuresByJob = (jobIds) => db.countConsecutiveFailuresByJob(jobIds);
+exports.listLatestScheduledExecutionsAfter = (jobIds, since) => db.listLatestScheduledExecutionsAfter(jobIds, since);
 exports.getNextScheduledRun = nextScheduledRun;
+exports.getScheduledDayState = scheduledDayState;
 
 // options.parameters: values submitted for the task's run parameters.
 // options.authorizeParameters(resolved): throws to refuse the run, e.g. for role or confirmation checks.

@@ -359,8 +359,13 @@ function visibleJobs(req, callback) {
 }
 
 function operationsDashboard(docs, isAdmin) {
+  const now = new Date();
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const jobNames = new Map(docs.map((job) => [job._id, job.name || job._id]));
   const failureCounts = crontab.countConsecutiveFailuresByJob(docs.map((job) => job._id));
+  const scheduledExecutionsToday = crontab.listLatestScheduledExecutionsAfter(
+    docs.map((job) => job._id), dayStart,
+  );
   const executionDashboard = crontab.getExecutionDashboard(
     docs.map((job) => job._id), Date.now() - (24 * 60 * 60 * 1000), 8,
   );
@@ -390,6 +395,15 @@ function operationsDashboard(docs, isAdmin) {
       return (right.lastRun?.completedAt || 0) - (left.lastRun?.completedAt || 0);
     })
     .slice(0, 5);
+  const missingToday = docs
+    .filter((job) => !scheduledExecutionsToday[job._id])
+    .map((job) => {
+      const schedule = crontab.getScheduledDayState(job, now);
+      return schedule ? { id: job._id, name: job.name || job._id, ...schedule } : null;
+    })
+    .filter(Boolean)
+    .sort((left, right) => Number(right.overdue) - Number(left.overdue)
+      || left.scheduledAt.localeCompare(right.scheduledAt));
   const targets = crontab.listExecutionTargets();
   const agentTarget = targets.find((target) => target.id === 'ubuntu-local');
   const environments = isAdmin ? crontab.listExecutionEnvironments({ limit: 100 }) : [];
@@ -413,6 +427,8 @@ function operationsDashboard(docs, isAdmin) {
     },
     upcoming,
     attention,
+    notRunToday: missingToday.slice(0, 8),
+    notRunTodayTotal: missingToday.length,
     scheduler: currentSchedulerHealth(),
     environments: isAdmin ? {
       total: environments.length,

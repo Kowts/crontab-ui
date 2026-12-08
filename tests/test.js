@@ -1225,6 +1225,12 @@ describe('Crontab UI', () => {
         expect(datastore.countConsecutiveFailuresByJob(
           ['dashboard-visible', 'dashboard-hidden', 'dashboard-failing'],
         )).toEqual({ 'dashboard-failing': 1 });
+        expect(datastore.listLatestScheduledExecutionsAfter(
+          ['dashboard-visible', 'dashboard-hidden'], 10_000,
+        )).toEqual({
+          'dashboard-visible': expect.objectContaining({ operationId: 'dashboard-success' }),
+          'dashboard-hidden': expect.objectContaining({ operationId: 'dashboard-hidden' }),
+        });
       } finally {
         datastore.close();
         fs.rmSync(file, { force: true });
@@ -1909,6 +1915,8 @@ describe('Crontab UI', () => {
       const dashboard = await request(app).get('/').expect(200);
       expect(dashboard.text).toContain('Operations dashboard');
       expect(dashboard.text).toContain('Recent activity');
+      expect(dashboard.text).toContain('Scheduled without a run today');
+      expect(dashboard.text).toContain('class="dashboard-panel dashboard-not-run-today"');
       expect(dashboard.text).not.toContain('id="main_table"');
       expect(dashboard.text).not.toContain('id="jobs-heading"');
       expect(dashboard.text).not.toContain('id="environment-heading"');
@@ -1920,6 +1928,23 @@ describe('Crontab UI', () => {
       expect(tasks.text).toContain('Scheduled tasks');
       expect(tasks.text).toContain('id="jobs-heading"');
       expect(tasks.text).not.toContain('class="dashboard-section"');
+    });
+
+    it('distinguishes due and future scheduled occurrences for the day', () => {
+      const now = new Date(2026, 0, 15, 13, 0, 0);
+      const before = new Date(2026, 0, 15, 10, 0, 0);
+      const active = { schedule: '0 12 * * *', stopped: false };
+      expect(crontab.getScheduledDayState(active, before)).toEqual({
+        scheduledAt: new Date(2026, 0, 15, 12, 0, 0).toISOString(),
+        overdue: false,
+      });
+      expect(crontab.getScheduledDayState(active, now)).toEqual({
+        scheduledAt: new Date(2026, 0, 15, 12, 0, 0).toISOString(),
+        overdue: true,
+      });
+      expect(crontab.getScheduledDayState({ schedule: '@reboot', stopped: false }, now)).toBeNull();
+      expect(crontab.getScheduledDayState({ schedule: active.schedule, stopped: true }, now)).toBeNull();
+      expect(crontab.getScheduledDayState({ schedule: '0 12 16 1 *', stopped: false }, now)).toBeNull();
     });
 
     it('sorts the task list by last run and last modified timestamps', async () => {

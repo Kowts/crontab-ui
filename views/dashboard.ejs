@@ -114,6 +114,27 @@
       </article>
     </div>
 
+    <article class="dashboard-panel dashboard-not-run-today">
+      <div class="dashboard-panel-heading">
+        <div><span class="dashboard-kicker"><i class="bi bi-calendar-minus me-1" aria-hidden="true"></i><%= t('dashboardNotRunToday') %></span><h2><%= overview.notRunTodayTotal %></h2></div>
+        <span class="dashboard-window"><%= t('dashboardScheduledToday') %></span>
+      </div>
+      <% if (overview.notRunToday.length) { %>
+        <ol class="dashboard-task-list dashboard-not-run-list">
+          <% overview.notRunToday.forEach(function(item) { %>
+            <li class="<%= item.overdue ? 'is-overdue' : 'is-pending' %>">
+              <span class="dashboard-task-dot <%= item.overdue ? 'is-overdue' : 'is-pending' %>" aria-hidden="true"></span>
+              <div>
+                <strong><%= item.name %></strong>
+                <span><%= t(item.overdue ? 'dashboardScheduledOverdue' : 'dashboardScheduledPending', { time: dayjs(item.scheduledAt).format('HH:mm') }) %></span>
+              </div>
+              <time datetime="<%= item.scheduledAt %>"><%= dayjs(item.scheduledAt).fromNow() %></time>
+            </li>
+          <% }); %>
+        </ol>
+      <% } else { %><div class="dashboard-panel-empty"><i class="bi bi-calendar-check" aria-hidden="true"></i><p><%= t('dashboardNotRunTodayEmpty') %></p></div><% } %>
+    </article>
+
     <article class="dashboard-panel dashboard-activity">
       <div class="dashboard-panel-heading">
         <div><span class="dashboard-kicker"><i class="bi bi-activity me-1" aria-hidden="true"></i><%= t('dashboardRecentActivity') %></span></div>
