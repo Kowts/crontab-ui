@@ -1889,7 +1889,7 @@ describe('Crontab UI', () => {
       const res = await request(app).get('/tasks');
 
       expect(res.status).toBe(200);
-      expect(res.text).toContain('Operations dashboard');
+      expect(res.text).toContain('Dashboard');
       expect(res.text).toContain('Runs in 24 hours');
       expect(res.text).toContain('Recent activity');
       expect(res.text).toContain('Upcoming executions');
@@ -1913,7 +1913,7 @@ describe('Crontab UI', () => {
 
     it('serves the dashboard and task list as separate pages', async () => {
       const dashboard = await request(app).get('/').expect(200);
-      expect(dashboard.text).toContain('Operations dashboard');
+      expect(dashboard.text).toContain('Dashboard');
       expect(dashboard.text).toContain('Recent activity');
       expect(dashboard.text).toContain('Scheduled without a run today');
       expect(dashboard.text).toContain('class="dashboard-panel dashboard-not-run-today"');
