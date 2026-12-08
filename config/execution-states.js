@@ -62,6 +62,7 @@ function isValidTransition(fromState, toState) {
 
 function resolveTerminalState(error, result) {
   if (!result) return null;
+  if (result.terminationReason === 'service_restart') return EXECUTION_STATES.INTERRUPTED;
   if (result.terminationReason === 'cancelled') return EXECUTION_STATES.CANCELLED;
   if (result.terminationReason === 'timeout') return EXECUTION_STATES.TIMEOUT;
   if (result.terminationReason === 'output_limit') return EXECUTION_STATES.OUTPUT_LIMIT;

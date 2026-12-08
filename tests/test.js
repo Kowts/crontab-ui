@@ -1665,6 +1665,7 @@ describe('Crontab UI', () => {
       expect(resolveTerminalState(new Error('x'), { exitCode: 1 })).toBe('failed');
       expect(resolveTerminalState(new Error('x'), { terminationReason: 'timeout' })).toBe('timeout');
       expect(resolveTerminalState(new Error('x'), { terminationReason: 'cancelled' })).toBe('cancelled');
+      expect(resolveTerminalState(new Error('x'), { terminationReason: 'service_restart' })).toBe('interrupted');
     });
 
     it('completes a manual run once and does not overwrite an interrupted run', () => {
@@ -1951,6 +1952,14 @@ describe('Crontab UI', () => {
       expect(crontab.getScheduledDayState({ schedule: '@reboot', stopped: false }, now)).toBeNull();
       expect(crontab.getScheduledDayState({ schedule: active.schedule, stopped: true }, now)).toBeNull();
       expect(crontab.getScheduledDayState({ schedule: '0 12 16 1 *', stopped: false }, now)).toBeNull();
+    });
+
+    it('renders an interrupted scheduled run with restart-specific wording', () => {
+      const template = fs.readFileSync(path.join(__dirname, '../views/dashboard.ejs'), 'utf8');
+      expect(template).toContain("execution.status === 'interrupted' ? 'terminated_service_restart'");
+      const { dictionaries: translations } = require('../config/i18n');
+      expect(translations.en.dashboardLatestInterrupted).toContain('service restart');
+      expect(translations.pt.dashboardLatestInterrupted).toContain('reinício do serviço');
     });
 
     it('sorts the task list by last run and last modified timestamps', async () => {
@@ -3275,6 +3284,15 @@ describe('Bounded command execution', () => {
     });
     expect(error).toBeTruthy();
     expect(result.terminationReason).toBe('cancelled');
+  });
+
+  it('classifies a service shutdown separately from user cancellation', async () => {
+    const { error, result } = await executeCommand(`"${process.execPath}" -e "setTimeout(() => {}, 5000)"`, {
+      timeoutMs: 0, maxOutputBytes: 1024, killGraceMs: 10,
+      onStart: (controller) => controller.cancel('service_restart'),
+    });
+    expect(error).toBeTruthy();
+    expect(result.terminationReason).toBe('service_restart');
   });
 
   it('keeps the output limit when timeout is zero', async () => {

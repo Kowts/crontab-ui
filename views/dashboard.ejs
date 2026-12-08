@@ -88,7 +88,7 @@
             <% overview.attention.forEach(function(item) { %>
               <li>
                 <span class="dashboard-task-dot <%= item.consecutiveFailures ? 'is-failed' : 'is-muted' %>" aria-hidden="true"></span>
-                <div><strong><%= item.name %></strong><span><%= item.consecutiveFailures ? t('dashboardFailedRuns', { count: item.consecutiveFailures }) : item.lastRun ? t('dashboardLatestFailure') : t('dashboardNeverRun') %></span></div>
+                <div><strong><%= item.name %></strong><span><%= item.consecutiveFailures ? t('dashboardFailedRuns', { count: item.consecutiveFailures }) : item.lastRun ? t(item.lastRun.status === 'interrupted' ? 'dashboardLatestInterrupted' : 'dashboardLatestFailure') : t('dashboardNeverRun') %></span></div>
                 <% if (item.lastRun) { %><time datetime="<%= new Date(item.lastRun.completedAt).toISOString() %>"><%= dayjs(new Date(item.lastRun.completedAt)).fromNow() %></time><% } %>
               </li>
             <% }); %>
@@ -151,7 +151,7 @@
                   <td><time datetime="<%= new Date(execution.completedAt).toISOString() %>" title="<%= new Date(execution.completedAt).toLocaleString() %>"><%= dayjs(new Date(execution.completedAt)).fromNow() %></time></td>
                   <td><span class="dashboard-trigger"><%= t(execution.trigger === 'manual' ? 'dashboardManual' : 'dashboardScheduled') %></span></td>
                   <td><%= compactDuration(execution.durationMs) %></td>
-                  <td><span class="dashboard-result <%= execution.status === 'completed' ? 'is-success' : 'is-failure' %>"><i class="bi <%= execution.status === 'completed' ? 'bi-check-circle-fill' : 'bi-x-circle-fill' %> me-1" aria-hidden="true"></i><%= t(execution.status === 'completed' ? 'succeeded' : 'failed') %></span></td>
+                  <td><span class="dashboard-result <%= execution.status === 'completed' ? 'is-success' : execution.status === 'interrupted' ? 'is-interrupted' : 'is-failure' %>"><i class="bi <%= execution.status === 'completed' ? 'bi-check-circle-fill' : execution.status === 'interrupted' ? 'bi-pause-circle-fill' : 'bi-x-circle-fill' %> me-1" aria-hidden="true"></i><%= t(execution.status === 'completed' ? 'succeeded' : execution.status === 'interrupted' ? 'terminated_service_restart' : 'failed') %></span></td>
                 </tr>
               <% }); %>
             </tbody>

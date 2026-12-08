@@ -49,7 +49,11 @@ describe('Scheduled native dispatch', () => {
       runJob(id, context, callback, dispatchOptions) {
         started.push({ id, context, dispatchOptions });
         completions.set(dispatchOptions.operationId, callback);
-        dispatchOptions.onController({ cancel() { callback(new Error('cancelled'), { terminationReason: 'cancelled' }); } });
+        dispatchOptions.onController({
+          cancel(reason = 'cancelled') {
+            callback(new Error(reason), { terminationReason: reason });
+          },
+        });
       },
     };
     dispatcher = createNativeDispatcher(options);
@@ -156,7 +160,9 @@ describe('Scheduled native dispatch', () => {
     const body = payload();
     await client.request('/v1/submit-execution', body);
     await new Promise((resolve) => dispatcher.close(resolve));
-    expect(store.getOperation(body.operation_id)).toMatchObject({ status: 'cancelled' });
+    expect(store.getOperation(body.operation_id)).toMatchObject({
+      status: 'unknown', terminationReason: 'service_restart',
+    });
     // afterEach can close an already closed server.
   });
 

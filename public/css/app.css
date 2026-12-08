@@ -116,7 +116,9 @@ body.app-body {
 .dashboard-trigger { padding: .22rem .48rem; border: 1px solid var(--app-border); border-radius: 6px; color: var(--app-muted); font-size: .72rem; }
 .dashboard-result { display: inline-flex; align-items: center; font-weight: 680; white-space: nowrap; }
 .dashboard-result.is-success { color: var(--app-success); }
+.dashboard-result.is-interrupted { color: #b06e00; }
 .dashboard-result.is-failure { color: #c13b4d; }
+:root[data-theme="dark"] .dashboard-result.is-interrupted { color: #f1cb75; }
 
 .btn { border-radius: 9px; font-weight: 650; padding: .6rem .95rem; }
 .btn-primary { background: var(--app-primary); border-color: var(--app-primary); }

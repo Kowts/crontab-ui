@@ -64,6 +64,8 @@ A unidade systemd da aplicação tem de delegar `cpu`, `memory` e `pids`; [cront
 
 Runners nativos iniciados por cron não herdam a pertença ao cgroup do Crontab UI. Para tarefas `native-local`, o runner envia apenas ID de operação, ID da tarefa e fingerprint da configuração ao dispatcher da aplicação; nunca executa o runtime directamente. As demais tarefas mantêm o caminho anterior. O cron continua a ser o agendador, sem segundo scheduler.
 
+Ao encerrar ou reiniciar o serviço, execuções agendadas nativas activas são terminadas e classificadas como `interrupted`, com `termination_reason=service_restart`. Um cancelamento explícito mantém o estado `cancelled`; o timeout continua distinto. Isto evita apresentar uma reinicialização administrativa como uma acção manual do operador.
+
 ### Dispatcher nativo para cron
 
 O dispatcher é opt-in: `ENABLE_NATIVE_DISPATCH=true` no ambiente da unidade delegada. Antes de activar, provisionar uma chave binária aleatória de 32 bytes em `CRON_DB_PATH/native-dispatch.key`, pertencente à conta do serviço e modo `0600`. O directório `CRON_DB_PATH` tem de ser propriedade dessa conta, sem acesso por grupo/outros. Usar o mesmo caminho absoluto da base no serviço e nos runners publicados; caminhos de socket acima de 100 bytes são recusados.

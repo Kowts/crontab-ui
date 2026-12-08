@@ -981,9 +981,9 @@ exports.cancelManualRun = (operationId, auditContext = {}) => {
 exports.shutdownManualRuns = (callback = () => {}) => {
   if (!manualRunControllers.size) return callback();
   for (const [operationId, controller] of manualRunControllers) {
-    controller.cancel();
+    controller.cancel('service_restart');
     const run = exports.getManualRun(operationId);
-    if (run) audit({ operationId, type: 'manual_run', jobId: run.jobId, status: 'cancellation_requested', reason: 'service_shutdown' });
+    if (run) audit({ operationId, type: 'manual_run', jobId: run.jobId, status: 'interruption_requested', reason: 'service_restart' });
   }
   const waitForCompletion = () => {
     if (!manualRunControllers.size) return callback();

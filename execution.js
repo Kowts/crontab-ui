@@ -109,7 +109,7 @@ function execute(command, { timeoutMs, maxOutputBytes, env = process.env, killGr
     terminate(child, 'SIGTERM');
     killTimer = setTimeout(() => terminate(child, 'SIGKILL'), killGraceMs);
   };
-  const controller = { cancel: () => terminateTree('cancelled') };
+  const controller = { cancel: (reason = 'cancelled') => terminateTree(reason) };
   const collect = (target) => (chunk) => {
     const available = Math.max(0, maxOutputBytes - output.bytes);
     if (available) {
@@ -232,7 +232,7 @@ function executeStructured(executable, args, {
       if (cgroup) cgroupManager.kill(cgroup);
     }, killGraceMs);
   };
-  const controller = { cancel: () => terminateTree('cancelled') };
+  const controller = { cancel: (reason = 'cancelled') => terminateTree(reason) };
   const collect = (target) => (chunk) => {
     const available = Math.max(0, maxOutputBytes - output.bytes);
     if (available) {
