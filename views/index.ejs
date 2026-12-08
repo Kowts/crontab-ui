@@ -73,6 +73,9 @@
       </div>
       <div class="jobs-toolbar">
         <% if (isAdmin) { %>
+          <% if (hasUnsavedChanges) { %>
+            <button type="button" class="btn btn-primary" data-action="set-crontab"><i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i><%= t('reviewAndPublish') %></button>
+          <% } %>
           <div class="dropdown">
             <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><%= t('importExport') %></button>
             <ul class="dropdown-menu dropdown-menu-end">
@@ -181,7 +184,6 @@
     <% } %>
     <footer class="jobs-footer">
       <span><i class="bi bi-record-fill me-1"></i> <%= t('localChanges') %>: <%= t(hasUnsavedChanges ? 'pendingPublication' : 'none') %></span>
-      <% if (isAdmin && hasUnsavedChanges) { %><button type="button" class="btn btn-sm btn-primary" data-action="set-crontab"><i class="bi bi-cloud-arrow-up me-1"></i><%= t('reviewAndPublish') %></button><% } %>
       <span><%= t('localChangesHint') %></span>
     </footer>
   </section>

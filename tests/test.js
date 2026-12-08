@@ -1902,6 +1902,12 @@ describe('Crontab UI', () => {
       expect(res.text).toContain('<i class="bi bi-copy me-2" aria-hidden="true"></i>Duplicate');
       expect(res.text).toContain('data-action="delete-job"');
       expect(res.text).toContain('<i class="bi bi-trash me-2" aria-hidden="true"></i>Delete');
+      const publishButton = res.text.indexOf('data-action="set-crontab"');
+      const importMenu = res.text.indexOf('data-bs-toggle="dropdown" aria-expanded="false">Import / Export</button>');
+      const footer = res.text.indexOf('class="jobs-footer"');
+      expect(publishButton).toBeGreaterThanOrEqual(0);
+      expect(publishButton).toBeLessThan(importMenu);
+      expect(publishButton).toBeLessThan(footer);
       const script = fs.readFileSync(path.join(__dirname, '../public/js/script.js'), 'utf8');
       const tableColumns = script.match(/columns:\s*\[([^\]]*)\]/);
       expect(tableColumns[1].match(/\{[^}]*\}|null/g)).toHaveLength(8);
