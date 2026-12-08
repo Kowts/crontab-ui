@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0]
+
 ### Added
 
 - Manual run parameters for structured tasks: the task defines typed parameters (flag, date, month, list, integer, text with a mandatory format) and **Run** opens a form that previews the argv and sends only values. The server validates the values again, composes them after the fixed arguments without a shell, enforces a minimum role per parameter and an explicit confirmation for destructive options.
@@ -141,7 +143,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - `ALLOW_HTTP=true` explicit exception for HTTP in production.
 
-[Unreleased]: https://github.com/Kowts/crontab-ui/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Kowts/crontab-ui/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Kowts/crontab-ui/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Kowts/crontab-ui/compare/v0.6.3...v0.7.0
 [0.6.3]: https://github.com/Kowts/crontab-ui/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Kowts/crontab-ui/compare/v0.6.1...v0.6.2

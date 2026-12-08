@@ -1,5 +1,27 @@
 # Release notes
 
+## 0.8.0
+
+### Highlights
+
+- Define typed parameters for manual runs of structured tasks, with server-side validation
+  and a preview of the final argument list.
+- Record effective parameter values in execution history and audit events, and repeat a
+  past run with the same values.
+- Support date, month, list, integer, text and flag parameters, including role restrictions
+  and explicit confirmation for destructive options.
+
+### Scope and upgrade notes
+
+Run parameters apply only to manual structured-task executions. Scheduled runs, legacy
+`command` tasks and the `ubuntu-local` target do not support them. The feature adds
+migration `0004_execution_run_parameters`; back up the database before upgrading.
+
+### Validation
+
+Release validation is pending for the exact release commit. See
+[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) for the automated and operational gates.
+
 ## 0.7.0
 
 ### Production approval

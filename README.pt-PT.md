@@ -15,6 +15,7 @@ Este fork estende a interface visual original de gestão de crontab com controlo
 - Controlo de acesso por papéis (RBAC), propriedade das tarefas e permissões impostas pelo servidor para operações administrativas.
 - Um painel operacional com a saúde do agendador, totais de execução das últimas 24 horas, taxa de sucesso, tarefas prioritárias, próximas execuções e actividade recente, com a gestão detalhada numa página separada.
 - Uma secção “Agendadas sem execução hoje” que distingue tarefas em atraso de horários ainda por ocorrer, excluindo execuções manuais e tarefas `@reboot`.
+- Parâmetros tipados para execuções manuais de tarefas estruturadas, com validação no servidor, pré-visualização dos argumentos e registo dos valores no histórico.
 - Validação rigorosa de payloads de tarefas, expressões cron, variáveis de ambiente, importações e pedidos de recuperação.
 - Perfis SMTP exclusivos do servidor: os registos das tarefas guardam apenas `profileId` e política de envio, nunca credenciais de correio.
 - Alerta de falha por tarefa após N falhas consecutivas, com intervalo entre alertas e reinício quando uma execução tem sucesso, para que uma má tarde não se torne cem emails nem uma falha transitória se torne um alerta.
