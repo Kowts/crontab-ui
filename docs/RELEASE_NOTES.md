@@ -4,6 +4,10 @@
 
 ### Highlights
 
+- Add an operational dashboard with scheduler health, 24-hour execution metrics,
+  priority tasks, upcoming runs and recent activity; task management has a separate page.
+- Show scheduled tasks that have not run today, distinguishing overdue schedules from
+  those due later and excluding manual runs and `@reboot` tasks.
 - Define typed parameters for manual runs of structured tasks, with server-side validation
   and a preview of the final argument list.
 - Record effective parameter values in execution history and audit events, and repeat a
@@ -19,8 +23,9 @@ migration `0004_execution_run_parameters`; back up the database before upgrading
 
 ### Validation
 
-Release validation is pending for the exact release commit. See
-[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) for the automated and operational gates.
+CI must pass for the exact tagged commit, and the operational drill and production approval
+must be recorded before tagging. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) for the
+automated and operational gates.
 
 ## 0.7.0
 

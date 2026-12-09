@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- An operational dashboard with scheduler health, 24-hour execution metrics, priority tasks, upcoming runs and recent activity; task management is on a separate page.
+- A dashboard view for scheduled tasks without a run today, distinguishing overdue schedules from ones due later and excluding manual runs and `@reboot` tasks.
 - Manual run parameters for structured tasks: the task defines typed parameters (flag, date, month, list, integer, text with a mandatory format) and **Run** opens a form that previews the argv and sends only values. The server validates the values again, composes them after the fixed arguments without a shell, enforces a minimum role per parameter and an explicit confirmation for destructive options.
 - Execution history and audit events record the effective parameter values (migration `0004_execution_run_parameters`); a past run can be repeated with the same values.
 - `docs/CRONTAB_UI_V0.8.0_RUN_PARAMETERS_SDD.md`: specification of the feature.
