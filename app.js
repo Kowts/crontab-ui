@@ -43,6 +43,7 @@ const { canAccessJob, requireJobAccess, requireSaveAccess, canManageTasks, canEx
 const { dictionaries, localeFromRequest, normalizeLocale, translate } = require('./config/i18n');
 const { configuredCronUser, schedulerHeartbeatFile } = require('./scheduler');
 const { schedulerHealth } = require('./lib/scheduler-health');
+const { addDays, calendarWeek, dateKey, weekStart } = require('./lib/calendar');
 const {
   validateEnvironmentPayload: validateExecutionEnvironmentPayload,
   validateEnvironmentFilters,
@@ -472,6 +473,20 @@ app.get(routes.root, requireRole('viewer'), (req, res) => {
 
 app.get(routes.tasks_ui, requireRole('viewer'), (req, res) => {
   visibleJobs(req, (docs) => res.render('index', taskPageContext(req, res, docs, 'tasks')));
+});
+
+app.get(routes.calendar_ui, requireRole('viewer'), (req, res) => {
+  const start = weekStart(req.query.date);
+  if (!start) return res.status(400).send('Invalid calendar date');
+  return visibleJobs(req, (docs) => {
+    const context = taskPageContext(req, res, [], 'calendar');
+    context.calendar = calendarWeek(docs, start);
+    context.previousWeek = dateKey(addDays(start, -7));
+    context.nextWeek = dateKey(addDays(start, 7));
+    context.today = dateKey(new Date());
+    context.dateKey = dateKey;
+    res.render('calendar', context);
+  });
 });
 
 app.get(routes.execution_environments_ui, requireRole('admin'), (req, res) => {

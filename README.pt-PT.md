@@ -14,6 +14,7 @@ Este fork estende a interface visual original de gestão de crontab com controlo
 
 - Controlo de acesso por papéis (RBAC), propriedade das tarefas e permissões impostas pelo servidor para operações administrativas.
 - Um painel operacional com a saúde do agendador, totais de execução das últimas 24 horas, taxa de sucesso, tarefas prioritárias, próximas execuções e actividade recente, com a gestão detalhada numa página separada.
+- Um calendário semanal das execuções previstas das tarefas visíveis e activas cuja configuração actual está publicada, agrupadas por tarefa e dia no fuso horário do servidor.
 - Uma secção “Agendadas sem execução hoje” que distingue tarefas em atraso de horários ainda por ocorrer, excluindo execuções manuais e tarefas `@reboot`.
 - Parâmetros tipados para execuções manuais de tarefas estruturadas, com validação no servidor, pré-visualização dos argumentos e registo dos valores no histórico.
 - Validação rigorosa de payloads de tarefas, expressões cron, variáveis de ambiente, importações e pedidos de recuperação.
@@ -32,6 +33,8 @@ Este fork estende a interface visual original de gestão de crontab com controlo
 ### Painel operacional e lista de tarefas
 
 A página inicial responde primeiro às questões operacionais: se o agendador está saudável, o que correu nas últimas 24 horas, que tarefas exigem atenção e o que vai executar a seguir. A tabela de tarefas pesquisável e filtrável encontra-se na página própria acessível pelo menu Tarefas.
+
+O menu Calendário apresenta uma previsão semanal, não um histórico de execuções. São excluídas tarefas pausadas, configurações com alterações por publicar ou que exigem revisão de publicação e agendamentos `@reboot`. Como a base de dados não conserva versões anteriores das configurações publicadas, uma tarefa alterada ou eliminada pode continuar no crontab instalado apesar de estar ausente do calendário. O calendário avisa se o cálculo atingir o limite de 20 000 ocorrências. Usa o fuso horário local do serviço web, que deve ser configurado de forma consistente com o agendador.
 
 ![Tema escuro com proprietário da tarefa, estado de publicação local e controlos operacionais](docs/images/task-list-dark.png)
 

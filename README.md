@@ -14,6 +14,7 @@ This fork extends the original visual crontab management interface with producti
 
 - Role-based access control (RBAC), task ownership, and server-enforced permissions for administrative operations.
 - An operational dashboard with scheduler health, 24-hour execution totals, success rate, priority tasks, upcoming runs, and recent activity, with detailed task management on a separate page.
+- A weekly calendar of expected runs for visible, active tasks whose current configuration is published, grouped by task and day in the server time zone.
 - A dedicated “Scheduled without a run today” view that distinguishes overdue tasks from schedules still due later, while excluding manual runs and `@reboot` tasks.
 - Typed parameters for manual runs of structured tasks, with server-side validation, argument previews, and recorded values in execution history.
 - Strict validation for task payloads, cron expressions, environment variables, imports, and recovery requests.
@@ -32,6 +33,8 @@ This fork extends the original visual crontab management interface with producti
 ### Operations dashboard and task overview
 
 The landing page answers the operational questions first: whether the scheduler is healthy, what ran in the last 24 hours, which tasks need attention, and what will run next. The searchable and filterable task table has its own page in the Tasks navigation menu.
+
+The Calendar menu shows a weekly forecast, not execution history. Paused tasks, configurations with unpublished changes or requiring publication review, and `@reboot` schedules are excluded. Because the database does not retain previous published task configurations, a changed or deleted task may still exist in the installed crontab even though it is absent from the calendar. The calendar warns if the calculation reaches its 20,000-occurrence limit. It uses the web service's local time zone; configure it consistently with the scheduler.
 
 ![Dark theme task overview with filters, showing task ownership, publication state, and operation controls](docs/images/task-list-dark.png)
 

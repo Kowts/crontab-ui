@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="<%= locale === 'pt' ? 'pt-PT' : 'en' %>">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= t('calendar') %> — Crontab UI</title>
+<link rel="icon" href="<%= JSON.parse(routes).root %>images/crontab-ui.svg" type="image/svg+xml">
+<script src="<%= JSON.parse(routes).root %>js/theme.js"></script>
+<link href="<%= JSON.parse(routes).root %>css/bootstrap.min.css" rel="stylesheet">
+<link href="<%= JSON.parse(routes).root %>css/bootstrap-icons.min.css" rel="stylesheet">
+<link href="<%= JSON.parse(routes).root %>css/app.css" rel="stylesheet">
+<script src="<%= JSON.parse(routes).root %>js/jquery.min.js"></script>
+<script src="<%= JSON.parse(routes).root %>js/bootstrap.bundle.min.js"></script>
+<script src="<%= JSON.parse(routes).root %>js/script.js"></script>
+<script id="role-state" type="application/json"><%- JSON.stringify(currentRole || null) %></script>
+<script id="routes-state" type="application/json"><%- routes %></script>
+<script id="i18n-state" type="application/json"><%- messages %></script>
+</head>
+<body class="app-body">
+<%- include('navbar.ejs') -%>
+<% const language = locale === 'pt' ? 'pt-PT' : 'en-GB'; %>
+<% const dateFormat = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long', year: 'numeric' }); %>
+<% const weekdayFormat = new Intl.DateTimeFormat(language, { weekday: 'long' }); %>
+<% const shortDateFormat = new Intl.DateTimeFormat(language, { day: '2-digit', month: '2-digit' }); %>
+<% function clock(date, seconds) { return new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), hourCycle: 'h23' }).format(date); } %>
+<main class="app-shell">
+  <div class="breadcrumb-lite"><%= t('administration') %> <span>/</span> <%= t('calendar') %></div>
+  <header class="page-heading calendar-heading">
+    <div><h1><%= t('calendar') %></h1><p><%= t('calendarDescription') %></p></div>
+    <nav class="page-actions calendar-navigation" aria-label="<%= t('calendar') %>">
+      <a class="btn btn-outline-secondary" href="<%= JSON.parse(routes).calendar_ui %>?date=<%= previousWeek %>" aria-label="<%= t('calendarPrevious') %>" title="<%= t('calendarPrevious') %>"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+      <a class="btn btn-outline-secondary" href="<%= JSON.parse(routes).calendar_ui %>"><%= t('calendarToday') %></a>
+      <a class="btn btn-outline-secondary" href="<%= JSON.parse(routes).calendar_ui %>?date=<%= nextWeek %>" aria-label="<%= t('calendarNext') %>" title="<%= t('calendarNext') %>"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    </nav>
+  </header>
+  <p class="calendar-disclaimer"><i class="bi bi-info-circle" aria-hidden="true"></i> <%= t('calendarDisclaimer') %></p>
+  <% if (calendar.truncated || calendar.invalid) { %>
+    <div class="alert alert-warning" role="alert"><%= t(calendar.truncated ? 'calendarLimit' : 'calendarInvalid') %><% if (calendar.truncated && calendar.invalid) { %> <%= t('calendarInvalid') %><% } %></div>
+  <% } %>
+  <div class="calendar-summary">
+    <h2><%= dateFormat.format(calendar.days[0].date) %> — <%= dateFormat.format(calendar.days[6].date) %></h2>
+    <span><%= t('calendarRuns', { count: calendar.total }) %></span>
+  </div>
+  <section class="calendar-grid" aria-label="<%= t('calendar') %>">
+    <% calendar.days.forEach(function(day) { %>
+      <article class="calendar-day <%= dateKey(day.date) === today ? 'is-today' : '' %>">
+        <header class="calendar-day-heading"><h3><%= weekdayFormat.format(day.date) %></h3><time datetime="<%= dateKey(day.date) %>"><%= shortDateFormat.format(day.date) %></time></header>
+        <% if (!day.entries.length) { %><p class="calendar-empty"><%= t('calendarEmpty') %></p><% } else { %>
+        <ol class="calendar-events">
+          <% day.entries.forEach(function(entry) { %>
+            <li class="calendar-event">
+              <span class="calendar-event-time"><%= clock(entry.first, entry.seconds) %><% if (entry.count > 1) { %>–<%= clock(entry.last, entry.seconds) %> · <%= entry.count %>×<% } %></span>
+              <strong><%= entry.name %></strong>
+            </li>
+          <% }); %>
+        </ol>
+        <% } %>
+      </article>
+    <% }); %>
+  </section>
+</main>
+</body>
+</html>

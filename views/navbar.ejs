@@ -14,6 +14,7 @@
       <ul class="navbar-nav ms-lg-5 me-auto">
         <li class="nav-item"><a class="nav-link <%= currentPage === 'dashboard' ? 'active' : '' %>" href="<%= JSON.parse(routes).root %>"><%= t('dashboard') %></a></li>
         <li class="nav-item"><a class="nav-link <%= currentPage === 'tasks' ? 'active' : '' %>" href="<%= JSON.parse(routes).tasks_ui %>"><%= t('tasks') %></a></li>
+        <li class="nav-item"><a class="nav-link <%= currentPage === 'calendar' ? 'active' : '' %>" href="<%= JSON.parse(routes).calendar_ui %>"><%= t('calendar') %></a></li>
         <% if (displayRole === 'admin') { %>
         <li class="nav-item"><a class="nav-link <%= currentPage === 'environments' ? 'active' : '' %>" href="<%= JSON.parse(routes).execution_environments_ui %>"><%= t('executionEnvironments') %></a></li>
         <% if (displayAuthProvider === 'sqlite') { %><li class="nav-item"><a class="nav-link <%= currentPage === 'users' ? 'active' : '' %>" href="<%= JSON.parse(routes).users_ui %>"><%= t('usersAndPermissions') %></a></li><% } %>

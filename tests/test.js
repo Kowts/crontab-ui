@@ -1937,6 +1937,28 @@ describe('Crontab UI', () => {
       expect(tasks.text).not.toContain('class="dashboard-section"');
     });
 
+    it('renders the weekly calendar and rejects invalid dates', async () => {
+      const original = crontab.crontabs;
+      crontab.crontabs = (callback) => callback([
+        { _id: 'calendar-visible', name: '<Morning>', schedule: '0 9 * * *', saved: true },
+        { _id: 'calendar-unpublished', name: 'Unpublished calendar task', schedule: '0 9 * * *', saved: false },
+      ]);
+      try {
+        const page = await request(app).get('/calendar?date=2026-12-15').expect(200);
+        expect(page.text).toContain('&lt;Morning&gt;');
+        expect(page.text).not.toContain('Unpublished calendar task');
+        expect(page.text).toContain('7 expected runs');
+        expect(page.text).toContain('/calendar?date=2026-12-07');
+        expect(page.text).toContain('/calendar?date=2026-12-21');
+        await request(app).get('/calendar?date=2026-02-30').expect(400);
+        const portuguese = await request(app).get('/calendar?date=2026-12-15')
+          .set('Cookie', 'crontab_ui_locale=pt').expect(200);
+        expect(portuguese.text).toContain('7 execuções previstas');
+      } finally {
+        crontab.crontabs = original;
+      }
+    });
+
     it('distinguishes due and future scheduled occurrences for the day', () => {
       const now = new Date(2026, 0, 15, 13, 0, 0);
       const before = new Date(2026, 0, 15, 10, 0, 0);
@@ -5180,6 +5202,29 @@ describe('Administrative data boundaries', () => {
     expect((await viewer.get('/preview_crontab')).status).toBe(403);
     expect((await viewer.get('/installed_crontab')).status).toBe(403);
     expect((await viewer.get('/restore?db=backup-2026-01-01.db')).status).toBe(403);
+  });
+
+  it('limits calendar forecasts to tasks readable by the signed-in user', async () => {
+    process.env.NODE_ENV = 'development';
+    process.env.BASIC_AUTH_USERS_JSON = JSON.stringify({ viewer: 'viewer-secret', admin: 'admin-secret' });
+    process.env.AUTHZ_ROLE_MAP_JSON = JSON.stringify({ viewer: 'viewer', admin: 'admin' });
+    const original = crontab.crontabs;
+    crontab.crontabs = (callback) => callback([
+      { _id: 'calendar-own', owner: 'viewer', name: 'Own calendar task', schedule: '0 9 * * *', saved: true },
+      { _id: 'calendar-other', owner: 'admin', name: 'Private calendar task', schedule: '0 9 * * *', saved: true },
+    ]);
+    try {
+      const protectedApp = createApp();
+      const viewer = request.agent(protectedApp);
+      await viewer.post('/login').send({ username: 'viewer', password: 'viewer-secret' }).expect(302);
+      const page = await viewer.get('/calendar?date=2026-12-14').expect(200);
+      expect(page.text).toContain('Own calendar task');
+      expect(page.text).not.toContain('Private calendar task');
+      expect(page.text).toContain('7 expected runs');
+      await rawRequest(protectedApp).get('/calendar').expect(401);
+    } finally {
+      crontab.crontabs = original;
+    }
   });
 });
 

@@ -5,6 +5,7 @@ const baseUrl = (process.env.BASE_URL || '').replace(/\/+$/, '').trim();
 const routes = {
   root: '/',
   tasks_ui: '/tasks',
+  calendar_ui: '/calendar',
   health: '/healthz',
   save: '/save',
   run: '/runjob',
