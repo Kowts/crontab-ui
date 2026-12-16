@@ -334,6 +334,7 @@ document.addEventListener('click', function(event) {
     case 'start': startJob(id); break;
     case 'duplicate': duplicateJob(id); break;
     case 'delete-job': deleteJob(id); break;
+    case 'cleanup-logs': cleanupTaskLogs(id); break;
     case 'executions': showExecutions(id); break;
     case 'restore-backup': restore_backup(target.dataset.db); break;
     case 'delete-backup': delete_backup(target.dataset.db); break;
@@ -396,6 +397,14 @@ var job_command = '';
 function deleteJob(_id) {
   messageBox('<p>' + tr('deleteTaskBody') + '</p>', tr('deleteTaskTitle'), tr('delete'), tr('cancel'), function() {
     $.post(routes.remove, {_id: _id}, function() {
+      location.reload();
+    }).fail(handleOperationFailure);
+  });
+}
+
+function cleanupTaskLogs(_id) {
+  messageBox('<p>' + tr('cleanupTaskLogsBody') + '</p>', tr('cleanupTaskLogsTitle'), tr('cleanup'), tr('cancel'), function() {
+    $.post(routes.cleanup_logs, {_id: _id}, function() {
       location.reload();
     }).fail(handleOperationFailure);
   });

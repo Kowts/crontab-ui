@@ -1911,6 +1911,8 @@ describe('Crontab UI', () => {
       expect(res.text).toContain('<i class="bi bi-pencil me-2" aria-hidden="true"></i>Edit');
       expect(res.text).toContain('data-action="duplicate"');
       expect(res.text).toContain('<i class="bi bi-copy me-2" aria-hidden="true"></i>Duplicate');
+      expect(res.text).toContain('data-action="cleanup-logs"');
+      expect(res.text).toContain('Clean up logs');
       expect(res.text).toContain('data-action="delete-job"');
       expect(res.text).toContain('<i class="bi bi-trash me-2" aria-hidden="true"></i>Delete');
       const publishButton = res.text.indexOf('data-action="set-crontab"');
@@ -2604,6 +2606,39 @@ describe('Crontab UI', () => {
         .post('/remove')
         .send({ _id: match[1] });
       expect(res.status).toBe(200);
+    });
+  });
+
+  describe('POST /cleanup-logs', () => {
+    it("removes this task's error and output logs, including rotations", async () => {
+      const id = `cleanup-${crypto.randomUUID()}`;
+      const otherId = `other-${crypto.randomUUID()}`;
+      const logFolder = path.join(testDbPath, 'logs');
+      const files = [
+        `${id}.log`, `${id}.stdout.log`, `${id}.log.1`, `${id}.stdout.log.2`,
+        `${otherId}.log`,
+      ];
+      try {
+        files.forEach((file) => fs.writeFileSync(path.join(logFolder, file), 'test log'));
+        const res = await request(app).post('/cleanup-logs').send({ _id: id });
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ id, deleted: 4 });
+        files.slice(0, 4).forEach((file) => expect(fs.existsSync(path.join(logFolder, file))).toBe(false));
+        expect(fs.existsSync(path.join(logFolder, files[4]))).toBe(true);
+      } finally {
+        files.forEach((file) => fs.rmSync(path.join(logFolder, file), { force: true }));
+      }
+    });
+
+    it('rejects invalid task ids', async () => {
+      const res = await request(app).post('/cleanup-logs').send({ _id: '../outside' });
+      expect(res.status).toBe(400);
+    });
+
+    it('requires a task id', async () => {
+      const res = await request(app).post('/cleanup-logs').send({});
+      expect(res.status).toBe(400);
     });
   });
 

@@ -161,6 +161,7 @@
                     <ul class="dropdown-menu dropdown-menu-end">
                       <li><button type="button" class="dropdown-item" data-action="edit" data-id="<%= crontab._id %>"><i class="bi bi-pencil me-2" aria-hidden="true"></i><%= t('edit') %></button></li>
                       <li><button type="button" class="dropdown-item" data-action="duplicate" data-id="<%= crontab._id %>"><i class="bi bi-copy me-2" aria-hidden="true"></i><%= t('duplicate') %></button></li>
+                      <li><button type="button" class="dropdown-item text-danger" data-action="cleanup-logs" data-id="<%= crontab._id %>"><i class="bi bi-eraser me-2" aria-hidden="true"></i><%= t('cleanupTaskLogs') %></button></li>
                       <li><hr class="dropdown-divider"></li>
                       <li><button type="button" class="dropdown-item text-danger" data-action="delete-job" data-id="<%= crontab._id %>"><i class="bi bi-trash me-2" aria-hidden="true"></i><%= t('delete') %></button></li>
                     </ul>

@@ -795,6 +795,19 @@ app.post(routes.remove, requireRole('operator'), validateIdParam, requireJobAcce
   });
 });
 
+app.post(routes.cleanup_logs, requireRole('operator'), validateIdParam, (req, res, next) => {
+  if (typeof req.body._id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(req.body._id)) {
+    return res.status(400).json({ message: 'Invalid id parameter' });
+  }
+  return next();
+}, requireJobAccess('write'), auditOperation('cleanup_task_logs', (req) => ({ jobId: req.body._id })), (req, res, next) => {
+  try {
+    return res.json({ id: req.body._id, deleted: crontab.clear_logs(req.body._id) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 function runParameterRefusal(message, statusCode, code, details = {}) {
   return Object.assign(new Error(message), { statusCode, code, ...details });
 }

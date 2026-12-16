@@ -359,6 +359,15 @@ function writeOutput(file, content) {
   if (remaining) fs.appendFileSync(file, content.subarray(0, remaining));
 }
 
+function clearLogs(jobId) {
+  const logName = new RegExp(`^${jobId}\\.(?:stdout\\.)?log(?:\\.\\d+)?$`);
+  const files = fs.readdirSync(logFolder).filter((file) => logName.test(file));
+  files.forEach((file) => fs.unlinkSync(path.join(logFolder, file)));
+  return files.length;
+}
+
+exports.clear_logs = clearLogs;
+
 function recordOutput(tab, result, operationId) {
   try {
     fs.mkdirSync(logFolder, { recursive: true, mode: 0o700 });

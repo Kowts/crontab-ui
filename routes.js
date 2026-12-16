@@ -25,6 +25,7 @@ const routes = {
   import_crontab: '/import_crontab',
   logger: '/logger',
   executions: '/executions',
+  cleanup_logs: '/cleanup-logs',
   audit: '/audit',
   stdout: '/stdout',
   preview_crontab: '/preview_crontab',
