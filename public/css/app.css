@@ -118,8 +118,11 @@ body.app-body {
 .dashboard-panel-heading h2 { margin: 0; font-family: ui-monospace, "Cascadia Code", monospace; font-size: 1.5rem; font-weight: 750; }
 .dashboard-kicker { color: var(--app-muted); font-size: .78rem; font-weight: 750; letter-spacing: .075em; text-transform: uppercase; }
 .dashboard-task-list { margin: 0; padding: 0; list-style: none; }
-.dashboard-task-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .8rem; min-height: 4.3rem; padding: .85rem 1.2rem; border-bottom: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent); }
+.dashboard-task-list li { border-bottom: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent); }
 .dashboard-task-list li:last-child { border-bottom: 0; }
+.dashboard-task-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .8rem; min-height: 4.3rem; padding: .85rem 1.2rem; color: inherit; text-decoration: none; transition: background-color .16s ease; }
+.dashboard-task-link:hover { background: color-mix(in srgb, var(--app-primary) 5%, transparent); }
+.dashboard-task-link:focus-visible { outline: 2px solid var(--app-primary); outline-offset: -3px; background: color-mix(in srgb, var(--app-primary) 5%, transparent); }
 .dashboard-task-list strong, .dashboard-task-list div > span { display: block; }
 .dashboard-task-list strong { overflow: hidden; color: var(--app-ink); font-size: .9rem; font-weight: 680; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-task-list div > span { margin-top: .22rem; color: var(--app-muted); font-size: .77rem; }
@@ -142,6 +145,9 @@ body.app-body {
 .dashboard-activity .table strong { font-size: .87rem; }
 .dashboard-activity .table time, .dashboard-activity .table td { color: var(--app-muted); font-size: .8rem; }
 .dashboard-trigger { padding: .22rem .48rem; border: 1px solid var(--app-border); border-radius: 6px; color: var(--app-muted); font-size: .72rem; }
+.dashboard-task-name-link { color: var(--app-ink); text-decoration: none; }
+.dashboard-task-name-link:hover { color: var(--app-primary); }
+.dashboard-task-name-link:focus-visible { border-radius: 3px; outline: 2px solid var(--app-primary); outline-offset: 3px; }
 .dashboard-result { display: inline-flex; align-items: center; font-weight: 680; white-space: nowrap; }
 .dashboard-result.is-success { color: var(--app-success); }
 .dashboard-result.is-interrupted { color: #b06e00; }

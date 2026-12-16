@@ -83,10 +83,14 @@ function initPage() {
       if (pager) pager.classList.toggle('d-none', api.page.info().pages <= 1);
     }
     var jobFilters = {};
+    var taskSearchParams = new URLSearchParams(window.location.search);
+    var initialTaskFilter = taskSearchParams.get('q') || '';
+    var taskFilterId = taskSearchParams.get('task') || '';
     $.fn.dataTable.ext.search.push(function(settings, _data, dataIndex) {
       if (settings.nTable.id !== 'main_table') return true;
       var row = settings.aoData[dataIndex].nTr;
       if (!row) return true;
+      if (taskFilterId && row.dataset.id !== taskFilterId) return false;
       if (jobFilters.result && row.dataset.lastResult !== jobFilters.result) return false;
       if (jobFilters.publication && row.dataset.published !== jobFilters.publication) return false;
       if (jobFilters.state) {
@@ -109,6 +113,11 @@ function initPage() {
       }
     });
     var filterReset = document.querySelector('[data-job-filter-reset]');
+    function updateFilterReset() {
+      if (!filterReset) return;
+      var hasFilters = Object.keys(jobFilters).some(function(key) { return jobFilters[key]; });
+      filterReset.hidden = !hasFilters && !taskFilterId && !mainTable.search();
+    }
     var filterBar = document.querySelector('.jobs-filters');
     var tableContainer = mainTable.table().container();
     var lengthBox = tableContainer.querySelector('.dt-length');
@@ -150,16 +159,26 @@ function initPage() {
     [].slice.call(document.querySelectorAll('[data-job-filter]')).forEach(function(select) {
       select.addEventListener('change', function() {
         jobFilters[select.dataset.jobFilter] = select.value;
-        if (filterReset) filterReset.hidden = !Object.keys(jobFilters).some(function(key) { return jobFilters[key]; });
+        updateFilterReset();
         mainTable.draw();
       });
     });
+    mainTable.on('search.dt', updateFilterReset);
+    if (initialTaskFilter) mainTable.search(initialTaskFilter).draw();
+    else updateFilterReset();
     if (filterReset) {
       filterReset.addEventListener('click', function() {
         jobFilters = {};
+        taskFilterId = '';
         [].slice.call(document.querySelectorAll('[data-job-filter]')).forEach(function(select) { select.value = ''; });
-        filterReset.hidden = true;
-        mainTable.draw();
+        mainTable.search('').draw();
+        var url = new URL(window.location.href);
+        if (url.searchParams.has('q') || url.searchParams.has('task')) {
+          url.searchParams.delete('q');
+          url.searchParams.delete('task');
+          window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+        }
+        updateFilterReset();
       });
     }
   }

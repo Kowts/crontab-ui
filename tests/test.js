@@ -1010,6 +1010,16 @@ describe('Crontab UI', () => {
       ['result', 'state', 'publication'].forEach((name) => expect(source).toContain(`data-job-filter="${name}"`));
       expect(source).toContain('data-last-result="<%= lastResult(crontab) %>"');
     });
+
+    it('accepts a task search passed by dashboard links and exposes the active filter reset', () => {
+      const script = fs.readFileSync(path.join(__dirname, '../public/js/script.js'), 'utf8');
+      expect(script).toContain("taskSearchParams.get('q')");
+      expect(script).toContain("row.dataset.id !== taskFilterId");
+      expect(script).toContain('mainTable.search(initialTaskFilter).draw()');
+      expect(script).toContain("mainTable.on('search.dt', updateFilterReset)");
+      expect(script).toContain("url.searchParams.delete('task')");
+      expect(script).toContain("url.searchParams.delete('q')");
+    });
   });
 
   describe('Cron schedule tooltip', () => {
@@ -1935,6 +1945,28 @@ describe('Crontab UI', () => {
       expect(tasks.text).toContain('Scheduled tasks');
       expect(tasks.text).toContain('id="jobs-heading"');
       expect(tasks.text).not.toContain('class="dashboard-section"');
+    });
+
+    it('links dashboard task rows to the task list with an encoded name filter', async () => {
+      const original = crontab.crontabs;
+      crontab.crontabs = (callback) => callback([{
+        _id: 'dashboard-filtered-task',
+        name: 'Reports & Runner',
+        command: 'echo reports',
+        schedule: '* * * * *',
+        stopped: false,
+        saved: true,
+      }]);
+      try {
+        const dashboard = await request(app).get('/').expect(200);
+        const links = dashboard.text.match(
+          /href="\/tasks\?q=Reports%20%26%20Runner[^"]*task=dashboard-filtered-task"/g,
+        ) || [];
+        expect(dashboard.text).toContain('class="dashboard-task-link"');
+        expect(links.length).toBeGreaterThanOrEqual(2);
+      } finally {
+        crontab.crontabs = original;
+      }
     });
 
     it('renders the weekly calendar and rejects invalid dates', async () => {

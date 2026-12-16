@@ -20,6 +20,7 @@
 <body class="app-body">
 <% const overview = JSON.parse(dashboard); %>
 <% function compactDuration(milliseconds) { if (milliseconds === null || milliseconds === undefined) return '—'; if (milliseconds < 1000) return milliseconds + ' ms'; if (milliseconds < 60000) return (milliseconds / 1000).toFixed(milliseconds < 10000 ? 1 : 0) + ' s'; return (milliseconds / 60000).toFixed(1) + ' min'; } %>
+<% function taskFilterUrl(id, name) { return JSON.parse(routes).tasks_ui + '?q=' + encodeURIComponent(name) + '&task=' + encodeURIComponent(id); } %>
 <% const schedulerHealthy = overview.scheduler.monitored && overview.scheduler.running === true; %>
 <% const schedulerDegraded = overview.scheduler.monitored && overview.scheduler.running === false; %>
 <% const executionSuccessRate = overview.executions.total ? Math.round((overview.executions.completed / overview.executions.total) * 100) : 0; %>
@@ -87,9 +88,11 @@
           <ol class="dashboard-task-list">
             <% overview.attention.forEach(function(item) { %>
               <li>
-                <span class="dashboard-task-dot <%= item.consecutiveFailures ? 'is-failed' : 'is-muted' %>" aria-hidden="true"></span>
-                <div><strong><%= item.name %></strong><span><%= item.consecutiveFailures ? t('dashboardFailedRuns', { count: item.consecutiveFailures }) : item.lastRun ? t(item.lastRun.status === 'interrupted' ? 'dashboardLatestInterrupted' : 'dashboardLatestFailure') : t('dashboardNeverRun') %></span></div>
-                <% if (item.lastRun) { %><time datetime="<%= new Date(item.lastRun.completedAt).toISOString() %>"><%= dayjs(new Date(item.lastRun.completedAt)).fromNow() %></time><% } %>
+                <a class="dashboard-task-link" href="<%= taskFilterUrl(item.id, item.name) %>">
+                  <span class="dashboard-task-dot <%= item.consecutiveFailures ? 'is-failed' : 'is-muted' %>" aria-hidden="true"></span>
+                  <div><strong><%= item.name %></strong><span><%= item.consecutiveFailures ? t('dashboardFailedRuns', { count: item.consecutiveFailures }) : item.lastRun ? t(item.lastRun.status === 'interrupted' ? 'dashboardLatestInterrupted' : 'dashboardLatestFailure') : t('dashboardNeverRun') %></span></div>
+                  <% if (item.lastRun) { %><time datetime="<%= new Date(item.lastRun.completedAt).toISOString() %>"><%= dayjs(new Date(item.lastRun.completedAt)).fromNow() %></time><% } %>
+                </a>
               </li>
             <% }); %>
           </ol>
@@ -104,9 +107,11 @@
           <ol class="dashboard-task-list dashboard-upcoming-list">
             <% overview.upcoming.forEach(function(item, index) { %>
               <li>
-                <span class="dashboard-sequence"><%= index + 1 %></span>
-                <div><strong><%= item.name %></strong><span><%= dayjs(item.nextRun).fromNow() %></span></div>
-                <time datetime="<%= item.nextRun %>"><%= dayjs(item.nextRun).format(locale === 'pt' ? 'DD MMM, HH:mm' : 'MMM DD, HH:mm') %></time>
+                <a class="dashboard-task-link" href="<%= taskFilterUrl(item.id, item.name) %>">
+                  <span class="dashboard-sequence"><%= index + 1 %></span>
+                  <div><strong><%= item.name %></strong><span><%= dayjs(item.nextRun).fromNow() %></span></div>
+                  <time datetime="<%= item.nextRun %>"><%= dayjs(item.nextRun).format(locale === 'pt' ? 'DD MMM, HH:mm' : 'MMM DD, HH:mm') %></time>
+                </a>
               </li>
             <% }); %>
           </ol>
@@ -123,12 +128,14 @@
         <ol class="dashboard-task-list dashboard-not-run-list">
           <% overview.notRunToday.forEach(function(item) { %>
             <li class="<%= item.overdue ? 'is-overdue' : 'is-pending' %>">
-              <span class="dashboard-task-dot <%= item.overdue ? 'is-overdue' : 'is-pending' %>" aria-hidden="true"></span>
-              <div>
-                <strong><%= item.name %></strong>
-                <span><%= t(item.overdue ? 'dashboardScheduledOverdue' : 'dashboardScheduledPending', { time: dayjs(item.scheduledAt).format('HH:mm') }) %></span>
-              </div>
-              <time datetime="<%= item.scheduledAt %>"><%= dayjs(item.scheduledAt).fromNow() %></time>
+              <a class="dashboard-task-link" href="<%= taskFilterUrl(item.id, item.name) %>">
+                <span class="dashboard-task-dot <%= item.overdue ? 'is-overdue' : 'is-pending' %>" aria-hidden="true"></span>
+                <div>
+                  <strong><%= item.name %></strong>
+                  <span><%= t(item.overdue ? 'dashboardScheduledOverdue' : 'dashboardScheduledPending', { time: dayjs(item.scheduledAt).format('HH:mm') }) %></span>
+                </div>
+                <time datetime="<%= item.scheduledAt %>"><%= dayjs(item.scheduledAt).fromNow() %></time>
+              </a>
             </li>
           <% }); %>
         </ol>
@@ -147,7 +154,7 @@
             <tbody>
               <% overview.executions.recent.forEach(function(execution) { %>
                 <tr>
-                  <td><strong><%= execution.jobName %></strong></td>
+                  <td><a class="dashboard-task-name-link" href="<%= taskFilterUrl(execution.jobId, execution.jobName) %>"><strong><%= execution.jobName %></strong></a></td>
                   <td><time datetime="<%= new Date(execution.completedAt).toISOString() %>" title="<%= new Date(execution.completedAt).toLocaleString() %>"><%= dayjs(new Date(execution.completedAt)).fromNow() %></time></td>
                   <td><span class="dashboard-trigger"><%= t(execution.trigger === 'manual' ? 'dashboardManual' : 'dashboardScheduled') %></span></td>
                   <td><%= compactDuration(execution.durationMs) %></td>
