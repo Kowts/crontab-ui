@@ -2181,6 +2181,65 @@ describe('Crontab UI', () => {
       }
     }, 25000);
 
+    it('backs off manual run polling, honours Retry-After and pauses hidden tabs', () => {
+      const delays = [];
+      const timers = [];
+      const responses = [
+        { status: 'running' }, { status: 'running' }, { status: 429, retryAfter: '7' },
+        { status: 'running' }, { status: 'completed' },
+      ];
+      let requests = 0;
+      const listeners = {};
+      const jquery = () => {};
+      jquery.get = () => {
+        requests += 1;
+        const response = responses.shift();
+        return {
+          done(callback) {
+            if (response.status !== 429) callback(response);
+            return { fail(callback) {
+              if (response.status === 429) callback({ status: 429, getResponseHeader: () => response.retryAfter });
+            } };
+          },
+        };
+      };
+      const elements = {};
+      const document = {
+        hidden: false,
+        addEventListener(name, callback) { listeners[name] = callback; },
+        removeEventListener(name) { delete listeners[name]; },
+        querySelector: () => null,
+        getElementById(id) {
+          elements[id] ||= {};
+          return elements[id];
+        },
+      };
+      const context = {
+        $: jquery, document, sessionStorage: { setItem() {}, removeItem() {} },
+        bootstrap: { Modal: { getOrCreateInstance: () => ({ show() {} }) } },
+        setTimeout(callback, delay) { delays.push(delay); timers.push(callback); },
+      };
+      vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/script.js'), 'utf8'), context);
+      context.i18n = require('../config/i18n').dictionaries.en;
+      context.routes = { run_status: '/runjob/status' };
+      context.trackManualRun('test-job', 'polling-test-operation');
+      timers.shift()();
+      timers.shift()();
+      document.hidden = true;
+      timers.shift()();
+      expect(requests).toBe(3);
+      document.hidden = false;
+      listeners.visibilitychange();
+      timers.shift()();
+
+      expect(delays).toEqual([1500, 2250, 7000, 3375]);
+      expect(requests).toBe(5);
+      expect(elements['info-title'].textContent).toBe(context.i18n.runComplete);
+      const now = Date.parse('Sun, 20 Dec 2026 01:27:48 GMT');
+      expect(context.retryAfterDelayMs('Sun, 20 Dec 2026 01:28:08 GMT', now)).toBe(20000);
+      expect(context.retryAfterDelayMs('not a date', now)).toBe(30000);
+    });
+
     it.each(['en', 'pt'])('presents an interrupted manual run as an error in %s', (locale) => {
       const elements = {};
       const jquery = () => {};

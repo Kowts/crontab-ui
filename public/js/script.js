@@ -505,6 +505,15 @@ function updateScheduleStateBadge(row, stopped) {
   badge.append(icon, document.createTextNode(tr('disabled')));
 }
 
+// Retry-After is either delay-seconds or an HTTP-date (RFC 9110).
+function retryAfterDelayMs(value, now) {
+  var text = String(value || '').trim();
+  if (/^\d+$/.test(text)) return Math.max(1000, Number(text) * 1000);
+  var date = Date.parse(text);
+  if (Number.isFinite(date)) return Math.max(1000, date - (now === undefined ? Date.now() : now));
+  return 30000;
+}
+
 function trackManualRun(jobId, operationId) {
   var button = document.querySelector('[data-action="run"][data-id="' + jobId + '"]');
   if (button) {
@@ -530,9 +539,33 @@ function trackManualRun(jobId, operationId) {
     button.after(cancelButton);
   }
   try { sessionStorage.setItem('crontab_ui_manual_run', JSON.stringify({ jobId: jobId, operationId: operationId })); } catch (_error) { /* optional persistence */ }
+  // Long runs back off so a single tab stays well inside the global request quota.
+  var pollDelayMs = 1500;
+  var waitingForVisibility = false;
+  var scheduleNextPoll = function(delayMs) {
+    setTimeout(function() {
+      if (document.hidden) {
+        if (waitingForVisibility) return;
+        waitingForVisibility = true;
+        var resume = function() {
+          if (document.hidden) return;
+          document.removeEventListener('visibilitychange', resume);
+          waitingForVisibility = false;
+          poll();
+        };
+        document.addEventListener('visibilitychange', resume);
+        return;
+      }
+      poll();
+    }, delayMs);
+  };
   var poll = function() {
     $.get(routes.run_status, { operationId: operationId }).done(function(run) {
-      if (run.status === 'running') return setTimeout(poll, 1500);
+      if (run.status === 'running') {
+        scheduleNextPoll(pollDelayMs);
+        pollDelayMs = Math.min(Math.round(pollDelayMs * 1.5), 15000);
+        return;
+      }
       if (button) {
         button.disabled = false;
         button.setAttribute('title', tr('runNow'));
@@ -548,6 +581,10 @@ function trackManualRun(jobId, operationId) {
           : tr('runFailed', { auditOperationId: auditOperationId });
       infoMessageBox(message, run.status === 'completed' || run.status === 'cancelled' ? tr('runComplete') : tr('error'));
     }).fail(function(response) {
+      if (response && response.status === 429) {
+        scheduleNextPoll(retryAfterDelayMs(response.getResponseHeader && response.getResponseHeader('Retry-After')));
+        return;
+      }
       if (button) button.disabled = false;
       if (cancelButton) cancelButton.remove();
       if (response && response.status === 404) {

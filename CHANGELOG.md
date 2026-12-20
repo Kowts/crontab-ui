@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - Published scheduled commands now pass the effective `COMMAND_MAX_BUFFER` to the runner, so scheduled runs use the configured output limit instead of the 1 MiB default.
+- Manual run status polling backs off from 1.5 s to 15 s, pauses in hidden tabs and honours `Retry-After`, so a long run no longer exhausts the request quota and blocks the application with `429 Too Many Requests`.
 
 ## [0.8.0]
 
