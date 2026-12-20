@@ -3265,6 +3265,7 @@ describe('Crontab publication', () => {
           ...runtimeEnvironment,
           CRON_DB_PATH: path.relative(projectRoot, directory),
           COMMAND_TIMEOUT_MS: timeoutMs,
+          COMMAND_MAX_BUFFER: '2097152',
           ...(docker && { CRON_IN_DOCKER: 'true' }),
         },
         encoding: 'utf8', timeout: 10000,
@@ -3275,7 +3276,7 @@ describe('Crontab publication', () => {
         .find(line => line.startsWith('PUBLISHED ')).slice('PUBLISHED '.length));
       const quotedPath = "'" + directory.replace(/'/g, "'\\''") + "'";
       const expectedPath = docker ? quotedPath : quotedPath.replace(/%/g, '\\%');
-      expect(published.text).toContain(`CRON_DB_PATH=${expectedPath} COMMAND_TIMEOUT_MS=${timeoutMs}`);
+      expect(published.text).toContain(`CRON_DB_PATH=${expectedPath} COMMAND_TIMEOUT_MS=${timeoutMs} COMMAND_MAX_BUFFER=2097152`);
       const runnerEnvironment = {
         ...runtimeEnvironment,
         NODE_OPTIONS: `--require=${JSON.stringify(guardPath)}`,

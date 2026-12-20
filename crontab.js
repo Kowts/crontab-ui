@@ -123,7 +123,7 @@ function buildCrontab(name, command, schedule, stopped, logging, mailing, owners
 function makeCommand(tab) {
   const quotedDbFolder = "'" + path.resolve(dbFolder).replace(/'/g, "'\\''") + "'";
   const cronDbFolder = isDockerScheduler() ? quotedDbFolder : quotedDbFolder.replace(/%/g, '\\%');
-  return `CRON_DB_PATH=${cronDbFolder} COMMAND_TIMEOUT_MS=${commandTimeoutMs} "${process.execPath}" "${path.join(__dirname, 'bin', 'crontab-ui-runner.js')}" ${tab._id}`;
+  return `CRON_DB_PATH=${cronDbFolder} COMMAND_TIMEOUT_MS=${commandTimeoutMs} COMMAND_MAX_BUFFER=${commandMaxBuffer} "${process.execPath}" "${path.join(__dirname, 'bin', 'crontab-ui-runner.js')}" ${tab._id}`;
 }
 
 function applySystemCrontab(filePath, callback) {
