@@ -6,6 +6,7 @@
 const EXECUTION_STATES = Object.freeze({
   PENDING: 'pending',
   RUNNING: 'running',
+  BLOCKED: 'blocked',
   SUCCESS: 'completed',
   FAILED: 'failed',
   TIMEOUT: 'timeout',
@@ -18,6 +19,7 @@ const ALL_STATES = Object.freeze(Object.values(EXECUTION_STATES));
 
 // Estados terminais: uma vez atingidos, não podem ser alterados.
 const TERMINAL_STATES = Object.freeze([
+  EXECUTION_STATES.BLOCKED,
   EXECUTION_STATES.SUCCESS,
   EXECUTION_STATES.FAILED,
   EXECUTION_STATES.TIMEOUT,

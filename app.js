@@ -48,6 +48,7 @@ const {
   validateEnvironmentPayload: validateExecutionEnvironmentPayload,
   validateEnvironmentFilters,
 } = require('./config/execution-environments');
+const { normaliseDependencies } = require('./config/dependencies');
 
 dayjs.extend(relativeTime);
 
@@ -355,6 +356,14 @@ function visibleJobs(req, callback) {
     }));
     const latestExecutions = new Map(crontab.getLatestExecutions().map((execution) => [execution.jobId, execution]));
     docs = docs.map((job) => ({ ...job, lastRun: latestExecutions.get(job._id) || null }));
+    docs = docs.map((job) => ({
+      ...job,
+      dependencyState: crontab.getDependencyState(job),
+      dependencies: (job.dependencies || []).map((dependency) => {
+        const prerequisite = docs.find((item) => item._id === dependency.jobId);
+        return { ...dependency, name: prerequisite?.name || prerequisite?._id || dependency.jobId };
+      }),
+    }));
     callback(docs);
   });
 }
@@ -699,12 +708,20 @@ app.post(routes.save, requireRole('operator'), requireSaveAccess, auditOperation
   const { name, command, schedule } = req.body;
   const executionMode = req.body.execution_mode === undefined ? 'command' : req.body.execution_mode;
   let mailing = req.body.mailing === undefined ? {} : req.body.mailing;
+  let dependencies = req.body.dependencies === undefined ? [] : req.body.dependencies;
   let structuredExecution = null;
   if (typeof mailing === 'string') {
     try {
       mailing = JSON.parse(mailing);
     } catch (_error) {
       return res.status(400).json({ message: 'Invalid job payload' });
+    }
+  }
+  if (typeof dependencies === 'string') {
+    try {
+      dependencies = JSON.parse(dependencies);
+    } catch (_error) {
+      return res.status(400).json({ message: 'Invalid dependency payload' });
     }
   }
   // URL-encoded browser form data represents the creation sentinel as "-1".
@@ -747,6 +764,11 @@ app.post(routes.save, requireRole('operator'), requireSaveAccess, auditOperation
     return res.status(400).json({ message: 'Invalid job payload' });
   }
   try {
+    dependencies = normaliseDependencies(dependencies);
+  } catch (error) {
+    return res.status(error.statusCode || 422).json({ message: error.message, code: error.code });
+  }
+  try {
     if (schedule !== '@reboot') require('cron-parser').CronExpressionParser.parse(schedule);
     if (mailing.profileId) {
       getProfile(mailing.profileId);
@@ -757,9 +779,9 @@ app.post(routes.save, requireRole('operator'), requireSaveAccess, auditOperation
   if (isCreate) {
     const owner = req.auth?.user || 'local';
     crontab.create_new(name, executionMode === 'command' ? command : undefined, schedule, req.body.logging, mailing, { owner, createdBy: owner }, (err) => {
-      if (err) return res.status(500).json({ message: 'Unable to save job' });
+      if (err) return res.status(err.statusCode || 500).json({ message: err.message || 'Unable to save job', code: err.code });
       return res.end();
-    }, structuredExecution);
+    }, structuredExecution, dependencies);
   } else {
     crontab.update(req.body._id, {
       ...req.body,
@@ -767,8 +789,9 @@ app.post(routes.save, requireRole('operator'), requireSaveAccess, auditOperation
       execution_mode: executionMode,
       structured_execution: structuredExecution,
       mailing,
+      dependencies,
     }, (err) => {
-      if (err) return res.status(500).json({ message: 'Unable to save job' });
+      if (err) return res.status(err.statusCode || 500).json({ message: err.message || 'Unable to save job', code: err.code });
       return res.end();
     });
   }
@@ -834,6 +857,14 @@ function authorizeRunParameters(req, confirmed) {
 
 app.post(routes.run, requireRole('executor'), validateIdParam, requireJobAccess('execute'), auditOperation('request_run_job', (req) => ({ jobId: req.body._id })), (req, res) => {
   const confirmed = req.body.confirmed === undefined ? [] : req.body.confirmed;
+  const force = req.body.force === true;
+  const forcedNote = typeof req.body.forcedNote === 'string' ? req.body.forcedNote : '';
+  if (req.body.force !== undefined && typeof req.body.force !== 'boolean') {
+    return res.status(400).json({ message: 'Invalid forced execution value' });
+  }
+  if (force && (!forcedNote.trim() || forcedNote.trim().length > 500)) {
+    return res.status(422).json({ message: 'A forced execution requires a note of 1 to 500 characters', code: 'FORCED_NOTE_REQUIRED' });
+  }
   if (!Array.isArray(confirmed) || confirmed.length > 20
     || confirmed.some((name) => typeof name !== 'string' || name.length > 32)) {
     return res.status(400).json({ message: 'Invalid parameter confirmation' });
@@ -851,7 +882,12 @@ app.post(routes.run, requireRole('executor'), validateIdParam, requireJobAccess(
       return res.status(err.statusCode || 500).json(body);
     }
     return res.status(202).json(result);
-  }, { parameters: req.body.parameters, authorizeParameters: authorizeRunParameters(req, confirmed) });
+  }, {
+    parameters: req.body.parameters,
+    authorizeParameters: authorizeRunParameters(req, confirmed),
+    force,
+    forcedNote,
+  });
 });
 
 app.get(routes.run_status, requireRole('viewer'), (req, res) => {
@@ -1196,13 +1232,25 @@ app.post(routes.restore_backup, requireRole('admin'), validateBackupParam, audit
 });
 
 app.get(routes.export, requireRole('admin'), (req, res) => {
-  const file = crontab.crontab_db_file;
-  const filename = path.basename(file);
-  const mimetype = mime.lookup(file);
-
+  const temporaryFile = path.join(crontab.db_folder, `.export-${crypto.randomUUID()}.db`);
+  try {
+    crontab.exportConfiguration(temporaryFile);
+  } catch (_error) {
+    fs.rmSync(temporaryFile, { force: true });
+    return res.status(500).json({ message: 'Unable to export configuration' });
+  }
+  const filename = path.basename(crontab.crontab_db_file);
+  const mimetype = mime.lookup(temporaryFile) || 'application/octet-stream';
   res.setHeader('Content-disposition', `attachment; filename=${filename}`);
   res.setHeader('Content-type', mimetype);
-  fs.createReadStream(file).pipe(res);
+  const stream = fs.createReadStream(temporaryFile);
+  const cleanup = () => fs.rmSync(temporaryFile, { force: true });
+  res.once('close', cleanup);
+  stream.once('error', () => {
+    cleanup();
+    if (!res.headersSent) res.status(500).json({ message: 'Unable to export configuration' });
+  });
+  stream.pipe(res);
 });
 
 app.post(routes.import, requireRole('admin'), auditOperation('import_database'), (req, res, next) => {

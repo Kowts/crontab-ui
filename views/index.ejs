@@ -105,6 +105,7 @@
             <option value="success"><%= t('filterSuccess') %></option>
             <option value="error"><%= t('filterError') %></option>
             <option value="running"><%= t('filterRunning') %></option>
+            <option value="blocked"><%= t('dependencyBlocked') %></option>
             <option value="never"><%= t('filterNeverRun') %></option>
           </select>
         </label>
@@ -130,14 +131,18 @@
         </thead>
         <tbody>
           <% jobs.forEach(function(crontab, index){ %>
-            <tr data-job-row data-id="<%= crontab._id %>" data-last-result="<%= lastResult(crontab) %>" data-published="<%= crontab.saved && !crontab.needsPublishReview ? 'published' : 'local' %>" class="<%= crontab.stopped ? 'job-row-stopped' : '' %>">
+            <tr data-job-row data-id="<%= crontab._id %>" data-last-result="<%= lastResult(crontab) %>" data-published="<%= crontab.saved && !crontab.needsPublishReview ? 'published' : 'local' %>" data-dependency-state="<%= crontab.dependencyState && crontab.dependencyState.blocked ? 'blocked' : 'ready' %>" class="<%= crontab.stopped ? 'job-row-stopped' : '' %>">
               <td><%= index + 1 %></td>
               <td>
                 <div class="job-name-row">
                   <% if (crontab.saved && !crontab.needsPublishReview) { %><span class="job-state job-state-icon job-state-published" role="img" tabindex="0" title="<%= t('publishedToService') %>" aria-label="<%= t('publishedToService') %>" data-bs-toggle="tooltip" data-bs-placement="top"><i class="bi bi-check-circle-fill" aria-hidden="true"></i></span><% } else { %><span class="job-state job-state-icon job-state-local" role="img" tabindex="0" title="<%= t('localOnly') %>" aria-label="<%= t('localOnly') %>" data-bs-toggle="tooltip" data-bs-placement="top"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i></span><% } %>
                   <strong><%= crontab.name || crontab._id %></strong>
                 </div>
-                <div class="job-meta"><% if (crontab.stopped) { %><span class="job-state job-state-stopped" data-job-schedule-state><i class="bi bi-stop-circle-fill" aria-hidden="true"></i><%= t('disabled') %></span><% } %></div>
+                <div class="job-meta">
+                  <% if (crontab.stopped) { %><span class="job-state job-state-stopped" data-job-schedule-state><i class="bi bi-stop-circle-fill" aria-hidden="true"></i><%= t('disabled') %></span><% } %>
+                  <% if (crontab.dependencyState && crontab.dependencyState.blocked) { %><span class="job-state job-state-blocked" title="<%= crontab.dependencyState.reason && crontab.dependencyState.reason.message ? crontab.dependencyState.reason.message : '' %>"><i class="bi bi-slash-circle-fill" aria-hidden="true"></i><%= t('dependencyBlocked') %></span><% } %>
+                  <% (crontab.dependencies || []).forEach(function(dependency) { %><span class="job-state job-state-dependency"><i class="bi bi-diagram-3" aria-hidden="true"></i><%= t(dependency.mode === 'after' ? 'dependencyAfter' : 'dependencyRequires', { name: dependency.name }) %></span><% }); %>
+                </div>
               </td>
               <td><code><%= crontab.command %></code></td>
               <td class="schedule-cell"><span class="cron-expression" tabindex="0" aria-label="<%= t('cronExpression') %>: <%= crontab.schedule %>. <%= crontab.human %>. <%= t('nextRun') %>: <%= crontab.next %>" title="<%= crontab.human %>. <%= t('nextRun') %>: <%= crontab.next %>" data-bs-toggle="tooltip" data-bs-placement="top"><%= crontab.schedule %></span></td>

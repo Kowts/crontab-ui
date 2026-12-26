@@ -9,9 +9,10 @@ const path = require('path');
 
 const jobId = process.argv[2];
 const operationId = process.argv[3];
-const outcome = process.argv[4] === 'succeeded' || process.argv[4] === 'failed' ? process.argv[4] : 'unknown';
+const outcome = ['succeeded', 'failed', 'blocked'].includes(process.argv[4]) ? process.argv[4] : 'unknown';
 const durationMs = /^\d+$/.test(process.argv[5] || '') ? Number(process.argv[5]) : null;
 const exitCode = /^-?\d+$/.test(process.argv[6] || '') ? process.argv[6] : 'unavailable';
+const dependencyReason = process.argv[7] ? process.argv[7].slice(0, 2000) : '';
 const configuredAttachmentLimit = Number(process.env.MAIL_MAX_ATTACHMENT_BYTES || 512 * 1024);
 const maxAttachmentBytes = Number.isSafeInteger(configuredAttachmentLimit)
   && configuredAttachmentLimit > 0 && configuredAttachmentLimit <= 10 * 1024 * 1024
@@ -89,11 +90,14 @@ function sendNotification() {
       const outputMessage = output.notices.length > 0
         ? `${output.notices.join(' ')}\n\nThe complete output is available in the execution logs in Crontab UI.`
         : 'The job output is attached.';
+      const reasonMessage = outcome === 'blocked'
+        ? `Dependency reason: ${dependencyReason || 'A required dependency is not satisfied.'}\n\n`
+        : '';
       transporter.sendMail({
         from: profile.from,
         to: profile.to,
         subject: `Crontab UI job ${safeName} ${outcome} (${formatDuration(durationMs)}, exit ${exitCode})`,
-        text: `Execution result: ${outcome}\nDuration: ${formatDuration(durationMs)}\nExit code: ${exitCode}\n\n${outputMessage}`,
+        text: `Execution result: ${outcome}\nDuration: ${formatDuration(durationMs)}\nExit code: ${exitCode}\n\n${reasonMessage}${outputMessage}`,
         attachments: output.attachments,
       }, (error, info) => {
         if (error) return fail(error);

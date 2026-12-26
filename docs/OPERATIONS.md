@@ -92,6 +92,22 @@ Older versions display them as failures; no schema change is required.
 
 Always quote the `operationId` from the UI error when searching the audit.
 
+## Process dependencies
+
+Configure dependencies in the task editor. Every dependency must reference another
+saved Executor task and must not create a cycle. The condition may require success,
+error, or any terminal result. `before` mode checks when the task starts; `after`
+mode starts it automatically when a prerequisite reaches a terminal result.
+
+An empty validity window requires the prerequisite to finish after the dependent
+task's latest actual execution. A minute value accepts a terminal prerequisite result
+inside that window. Blocked attempts do not satisfy dependencies.
+
+Blocked tasks are recorded in execution history and may send the task's configured
+email profile. Use **Run anyway** only with a specific operational reason; the reason
+is retained in the execution record and audit trail. Configuration database export
+omits dependencies intentionally.
+
 ## Alerts
 
 A watchdog checks every 30 seconds whether Supercronic is running and whether the audit log is writable. Each state change (firing, then resolved) is written to stderr as `ALERT …`, appended to the audit as an `alert` event (when the audit is writable) and, if `ALERT_WEBHOOK_URL` is set, sent as `{service, timestamp, condition, state, detail}` JSON with a 5 s timeout. Webhook failures are logged only. `/diagnostics` reports `audit.ok` and sets `status: degraded` for either condition. Native cron is not observable, so only the audit check applies there.

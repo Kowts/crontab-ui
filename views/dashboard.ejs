@@ -156,9 +156,9 @@
                 <tr>
                   <td><a class="dashboard-task-name-link" href="<%= taskFilterUrl(execution.jobId, execution.jobName) %>"><strong><%= execution.jobName %></strong></a></td>
                   <td><time datetime="<%= new Date(execution.completedAt).toISOString() %>" title="<%= new Date(execution.completedAt).toLocaleString() %>"><%= dayjs(new Date(execution.completedAt)).fromNow() %></time></td>
-                  <td><span class="dashboard-trigger"><%= t(execution.trigger === 'manual' ? 'dashboardManual' : 'dashboardScheduled') %></span></td>
+                  <td><span class="dashboard-trigger"><%= t(execution.trigger === 'manual' ? 'dashboardManual' : execution.trigger === 'dependency' ? 'dependencyOrigin' : 'dashboardScheduled') %></span></td>
                   <td><%= compactDuration(execution.durationMs) %></td>
-                  <td><span class="dashboard-result <%= execution.status === 'completed' ? 'is-success' : execution.status === 'interrupted' ? 'is-interrupted' : 'is-failure' %>"><i class="bi <%= execution.status === 'completed' ? 'bi-check-circle-fill' : execution.status === 'interrupted' ? 'bi-pause-circle-fill' : 'bi-x-circle-fill' %> me-1" aria-hidden="true"></i><%= t(execution.status === 'completed' ? 'succeeded' : execution.status === 'interrupted' ? 'terminated_service_restart' : 'failed') %></span></td>
+                  <td><span class="dashboard-result <%= execution.status === 'completed' ? 'is-success' : execution.status === 'blocked' ? 'is-interrupted' : execution.status === 'interrupted' ? 'is-interrupted' : 'is-failure' %>"><i class="bi <%= execution.status === 'completed' ? 'bi-check-circle-fill' : execution.status === 'blocked' ? 'bi-slash-circle-fill' : execution.status === 'interrupted' ? 'bi-pause-circle-fill' : 'bi-x-circle-fill' %> me-1" aria-hidden="true"></i><%= t(execution.status === 'completed' ? 'succeeded' : execution.status === 'blocked' ? 'blockedStatus' : execution.status === 'interrupted' ? 'terminated_service_restart' : 'failed') %></span></td>
                 </tr>
               <% }); %>
             </tbody>

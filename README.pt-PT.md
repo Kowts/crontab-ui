@@ -21,6 +21,7 @@ Este fork estende a interface visual original de gestão de crontab com controlo
 - Perfis SMTP exclusivos do servidor: os registos das tarefas guardam apenas `profileId` e política de envio, nunca credenciais de correio.
 - Alerta de falha por tarefa após N falhas consecutivas, com intervalo entre alertas e reinício quando uma execução tem sucesso, para que uma má tarde não se torne cem emails nem uma falha transitória se torne um alerta.
 - Painel de execução por tarefa com histórico retido: última execução, duração, código de saída, última execução com sucesso, próxima execução agendada e falhas consecutivas, sem abrir um log por tarefa.
+- Dependências entre processos com condições de sucesso, erro ou qualquer resultado, encadeamento automático, verificação antes do arranque, validade temporal, propagação do estado bloqueado e execução manual forçada com motivo auditado.
 - Filtros na lista de tarefas por última execução (sucesso, erro, em execução, nunca executada), estado do agendamento e estado de publicação, combináveis com a pesquisa.
 - Fluxos atómicos e protegidos por bloqueio para importação, restauro e backups, com retenção por quantidade e idade.
 - Execução de comandos limitada por timeout e output, tratamento de terminação, auditoria estruturada, IDs de correlação e rotação de logs.
@@ -45,6 +46,12 @@ O menu Calendário apresenta uma previsão semanal, não um histórico de execu�
 ### Painel de execução
 
 Cada linha tem um painel de execução que responde, para uma tarefa, quando foi executada pela última vez, quanto demorou, o que devolveu, quando funcionou pela última vez, quantas falhas se acumularam e quando é a próxima. As execuções recentes são listadas com a sua origem, permitindo encontrar uma falha sem abrir um log por tarefa.
+
+### Dependências entre processos
+
+Uma tarefa pode depender de uma ou mais tarefas do Executor. Cada dependência define uma condição de resultado (`sucesso`, `erro` ou `qualquer`), um modo (`arranca a seguir` ou `só verifica antes de arrancar`) e uma validade opcional em minutos. Sem validade, o resultado do processo requerido tem de terminar depois da última execução real da tarefa dependente.
+
+Uma dependência não satisfeita cria uma execução `bloqueada`, envia o alerta de e-mail configurado da tarefa e propaga o bloqueio às tarefas dependentes. Um operador pode escolher **Executar mesmo assim** e deve indicar um motivo que fica no histórico. Uma execução forçada pode satisfazer dependências a jusante. Os ciclos são rejeitados ao guardar e as dependências são deliberadamente omitidas das exportações de configuração.
 
 ![Painel de execução em tema escuro, com a última execução, o resultado, a última execução com sucesso, a próxima execução agendada, as falhas consecutivas, o último alerta enviado e a lista de execuções recentes](docs/images/execution-panel-dark.png)
 

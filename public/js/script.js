@@ -70,6 +70,14 @@ function initPage() {
     var inputs = document.querySelectorAll('#job-arguments input');
     if (inputs.length) inputs[inputs.length - 1].focus();
   });
+  var addDependencyButton = document.getElementById('job-add-dependency');
+  if (addDependencyButton) addDependencyButton.addEventListener('click', function() {
+    var dependencies = readJobDependencies();
+    var available = availableDependencyJobs();
+    if (!available.length) return;
+    dependencies.push({ jobId: available[0]._id, condition: 'success', mode: 'before', validityMinutes: null });
+    renderJobDependencies(dependencies);
+  });
   try {
     var pendingRun = JSON.parse(sessionStorage.getItem('crontab_ui_manual_run') || 'null');
     if (pendingRun && pendingRun.jobId && pendingRun.operationId) trackManualRun(pendingRun.jobId, pendingRun.operationId);
@@ -91,7 +99,11 @@ function initPage() {
       var row = settings.aoData[dataIndex].nTr;
       if (!row) return true;
       if (taskFilterId && row.dataset.id !== taskFilterId) return false;
-      if (jobFilters.result && row.dataset.lastResult !== jobFilters.result) return false;
+      if (jobFilters.result) {
+        if (jobFilters.result === 'blocked') {
+          if (row.dataset.dependencyState !== 'blocked') return false;
+        } else if (row.dataset.lastResult !== jobFilters.result) return false;
+      }
       if (jobFilters.publication && row.dataset.published !== jobFilters.publication) return false;
       if (jobFilters.state) {
         var disabled = row.classList.contains('job-row-stopped');
@@ -428,6 +440,41 @@ function startJob(_id) {
 
 function runJob(_id) {
   var job = crontabs.find(function(item) { return item._id === _id; });
+  if (job && job.dependencyState && job.dependencyState.blocked) {
+    if (runParametersClient() && runParametersClient().hasRunParameters(job)) {
+      openRunParameters(job, null, { force: true });
+      return;
+    }
+    var body = document.createElement('div');
+    var warning = document.createElement('p');
+    warning.textContent = tr('forcedExecutionBody');
+    var label = document.createElement('label');
+    label.className = 'form-label';
+    label.htmlFor = 'forced-execution-note';
+    label.textContent = tr('forcedExecutionNote');
+    var note = document.createElement('textarea');
+    note.className = 'form-control';
+    note.id = 'forced-execution-note';
+    note.rows = 3;
+    note.maxLength = 500;
+    body.append(warning, label, note);
+    messageBox(body, tr('forcedExecutionTitle'), tr('runForced'), tr('cancel'), function() {
+      var value = note.value.trim();
+      if (!value) {
+        errorMessageBox(tr('forcedExecutionNote'), '');
+        return;
+      }
+      $.ajax({
+        url: routes.run,
+        method: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify({ _id: _id, force: true, forcedNote: value }),
+      }).done(function(result) {
+        trackManualRun(_id, result.operationId);
+      }).fail(handleOperationFailure);
+    });
+    return;
+  }
   if (runParametersClient() && runParametersClient().hasRunParameters(job)) {
     openRunParameters(job);
     return;
@@ -439,12 +486,13 @@ function runJob(_id) {
   });
 }
 
-function openRunParameters(job, initialValues) {
+function openRunParameters(job, initialValues, forceOptions) {
   var environmentId = job.structured_execution && job.structured_execution.environment_id;
   runParametersClient().openRunForm(job, {
     environment: executionEnvironments.find(function(item) { return item.id === environmentId; }) || null,
     initialValues: initialValues,
     runUrl: routes.run,
+    force: forceOptions && forceOptions.force,
     onStarted: function(operationId) { trackManualRun(job._id, operationId); },
   });
 }
@@ -620,7 +668,104 @@ function getCrontab() {
     });
 }
 
+function availableDependencyJobs() {
+  return crontabs.filter(function(job) { return job._id !== editingJobId; });
+}
+
+function readJobDependencies() {
+  var rows = document.querySelectorAll('#job-dependencies [data-dependency-row]');
+  return Array.prototype.map.call(rows, function(row) {
+    return {
+      jobId: row.querySelector('[data-dependency-job]').value,
+      condition: row.querySelector('[data-dependency-condition]').value,
+      mode: row.querySelector('[data-dependency-mode]').value,
+      validityMinutes: row.querySelector('[data-dependency-validity]').value
+        ? parseInt(row.querySelector('[data-dependency-validity]').value, 10) : null,
+    };
+  }).filter(function(dependency) { return dependency.jobId; });
+}
+
+function renderJobDependencies(dependencies) {
+  var container = document.getElementById('job-dependencies');
+  if (!container) return;
+  container.replaceChildren();
+  var available = availableDependencyJobs();
+  if (!available.length) {
+    var empty = document.createElement('p');
+    empty.className = 'text-muted mb-0';
+    empty.textContent = tr('dependencyNoTasks');
+    container.appendChild(empty);
+    return;
+  }
+  (dependencies || []).forEach(function(dependency, index) {
+    var row = document.createElement('div');
+    row.className = 'dependency-row';
+    row.dataset.dependencyRow = String(index);
+    var jobSelect = document.createElement('select');
+    jobSelect.className = 'form-select';
+    jobSelect.dataset.dependencyJob = '';
+    jobSelect.setAttribute('aria-label', tr('dependencyTask'));
+    available.forEach(function(job) {
+      var option = document.createElement('option');
+      option.value = job._id;
+      option.textContent = job.name || job._id;
+      jobSelect.appendChild(option);
+    });
+    jobSelect.value = dependency.jobId;
+    var condition = document.createElement('select');
+    condition.className = 'form-select';
+    condition.dataset.dependencyCondition = '';
+    [
+      ['success', tr('dependencyConditionSuccess')],
+      ['error', tr('dependencyConditionError')],
+      ['any', tr('dependencyConditionAny')],
+    ].forEach(function(optionData) {
+      var option = document.createElement('option');
+      option.value = optionData[0];
+      option.textContent = optionData[1];
+      condition.appendChild(option);
+    });
+    condition.value = dependency.condition || 'success';
+    var mode = document.createElement('select');
+    mode.className = 'form-select';
+    mode.dataset.dependencyMode = '';
+    [
+      ['after', tr('dependencyModeAfter')],
+      ['before', tr('dependencyModeBefore')],
+    ].forEach(function(optionData) {
+      var option = document.createElement('option');
+      option.value = optionData[0];
+      option.textContent = optionData[1];
+      mode.appendChild(option);
+    });
+    mode.value = dependency.mode || 'before';
+    var validity = document.createElement('input');
+    validity.type = 'number';
+    validity.className = 'form-control';
+    validity.min = '1';
+    validity.max = '10080';
+    validity.step = '1';
+    validity.dataset.dependencyValidity = '';
+    validity.placeholder = tr('dependencyValidityAny');
+    validity.value = dependency.validityMinutes || '';
+    var remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn btn-outline-danger dependency-remove';
+    remove.title = tr('dependencyRemove');
+    remove.setAttribute('aria-label', tr('dependencyRemove'));
+    remove.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+    remove.addEventListener('click', function() {
+      var current = readJobDependencies();
+      current.splice(index, 1);
+      renderJobDependencies(current);
+    });
+    row.append(jobSelect, condition, mode, validity, remove);
+    container.appendChild(row);
+  });
+}
+
 function editJob(_id) {
+  editingJobId = _id;
   var job = null;
   crontabs.forEach(function(crontab) {
     if (crontab._id === _id) job = crontab;
@@ -644,6 +789,7 @@ function editJob(_id) {
     $('#job-mail-profile').val(job.mailing && job.mailing.profileId ? job.mailing.profileId : '');
     $('#job-mail-policy').val(job.mailing && job.mailing.policy ? job.mailing.policy : 'onFailure');
     fillAlertFields(job.mailing || {});
+    renderJobDependencies(Array.isArray(job.dependencies) ? job.dependencies : []);
     $('#job-execution-mode').val(job.execution_mode === 'structured' ? 'structured' : 'command');
     setJobExecutionMode(job.execution_mode === 'structured' ? 'structured' : 'command');
     fillStructuredExecution(job.structured_execution || {});
@@ -660,12 +806,13 @@ function editJob(_id) {
     var name = $('#job-name').val();
     var mailing = mailingFromForm();
     var logging = $('#job-logging').prop('checked');
-    saveTask({ name: name, command: collapsedCommand(), schedule: schedule, _id: _id, logging: logging, mailing: mailing });
+    saveTask({ name: name, command: collapsedCommand(), schedule: schedule, _id: _id, logging: logging, mailing: mailing, dependencies: readJobDependencies() });
   });
 }
 
 var executionEnvironments = [];
 var selectedExecutionEnvironmentId = '';
+var editingJobId = null;
 
 function loadExecutionEnvironments() {
   if (!routes.execution_environments) return;
@@ -845,6 +992,7 @@ function toggleAlertFields() {
 }
 
 function newJob() {
+  editingJobId = null;
   schedule = '';
   job_command = '';
   $('#job-execution-mode').val('command');
@@ -864,6 +1012,7 @@ function newJob() {
   $('#job-mail-profile').val('');
   $('#job-mail-policy').val('onFailure');
   fillAlertFields({});
+  renderJobDependencies([]);
   job_string();
 
   var saveBtn = document.getElementById('job-save');
@@ -874,7 +1023,7 @@ function newJob() {
     var name = $('#job-name').val();
     var mailing = mailingFromForm();
     var logging = $('#job-logging').prop('checked');
-    saveTask({name: name, command: collapsedCommand(), schedule: schedule, _id: -1, logging: logging, mailing: mailing});
+    saveTask({name: name, command: collapsedCommand(), schedule: schedule, _id: -1, logging: logging, mailing: mailing, dependencies: readJobDependencies()});
   });
 }
 
@@ -895,7 +1044,10 @@ function duplicateJob(_id) {
     schedule: job.schedule,
     _id: -1,
     logging: logging,
-    mailing: mailing
+    mailing: mailing,
+    dependencies: Array.isArray(job.dependencies) ? job.dependencies.map(function(dependency) {
+      return JSON.parse(JSON.stringify(dependency));
+    }) : []
   };
   if (job.execution_mode === 'structured') {
     payload.execution_mode = 'structured';
@@ -945,6 +1097,7 @@ function formatDuration(milliseconds) {
 }
 
 function executionStatusLabel(run) {
+  if (run.status === 'blocked') return tr('blockedStatus');
   if (run.terminationReason) return tr('terminated_' + run.terminationReason);
   return run.status === 'completed' ? tr('succeeded') : tr('failed');
 }
@@ -978,12 +1131,28 @@ function renderExecutions(panel) {
   body.textContent = '';
   panel.history.forEach(function(run) {
     var row = document.createElement('tr');
-    if (run.status !== 'completed') row.className = 'table-danger';
-    var trigger = run.trigger === 'manual' ? tr('manual') : tr('scheduled');
+    if (run.status === 'blocked') row.className = 'table-warning';
+    else if (run.status !== 'completed') row.className = 'table-danger';
+    var trigger = run.trigger === 'manual' ? tr('manual') : (run.trigger === 'dependency' ? tr('dependencyOrigin') : tr('scheduled'));
     if (run.actor) trigger += ' (' + run.actor + ')';
+    if (run.dependencyOrigin === 'forced') trigger += ' · ' + tr('forcedOrigin');
+    if (run.dependencySourceJobId) {
+      var source = crontabs.find(function(job) { return job._id === run.dependencySourceJobId; });
+      if (source) trigger = tr('dependencyStartedAfter', { name: source.name || source._id });
+    }
     row.appendChild(executionsCell(new Date(run.completedAt).toLocaleString()));
     row.appendChild(executionsCell(trigger));
-    row.appendChild(executionsCell(executionStatusLabel(run)));
+    var statusCell = executionsCell(executionStatusLabel(run));
+    if (run.status === 'blocked' && run.dependencyReason) {
+      var source = crontabs.find(function(job) { return job._id === run.dependencyReason.dependencyId; });
+      var name = source ? (source.name || source._id) : (run.dependencyReason.dependencyName || run.dependencyReason.dependencyId);
+      statusCell.textContent = tr('dependencyHistoryReason', {
+        name: name,
+        reason: run.dependencyReason.message || run.dependencyReason.code,
+      });
+    }
+    if (run.forcedNote) statusCell.title = run.forcedNote;
+    row.appendChild(statusCell);
     row.appendChild(executionsCell(formatDuration(run.durationMs)));
     row.appendChild(executionsCell(run.exitCode === null || run.exitCode === undefined ? (run.signal || '—') : String(run.exitCode)));
     var runtime = run.runtime;

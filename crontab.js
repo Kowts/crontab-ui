@@ -31,6 +31,11 @@ const { resolveRunParameters, validateRunParameterDefinitions } = require('./con
 const { validateEnvironmentPayload: validateExecutionEnvironmentPayload } = require('./config/execution-environments');
 const { persistSchedule } = require('./lib/schedule-store');
 const { createLogThrottle } = require('./lib/log-throttle');
+const {
+  normaliseDependencies,
+  validateDependencyGraph,
+  evaluateDependencies,
+} = require('./config/dependencies');
 
 const humanCronLocale = process.env.HUMANCRON ?? 'en';
 
@@ -104,12 +109,13 @@ db.loadDatabase((err) => {
 fs.mkdirSync(logFolder, { recursive: true, mode: 0o700 });
 fs.mkdirSync(cronPath, { recursive: true, mode: 0o700 });
 
-function buildCrontab(name, command, schedule, stopped, logging, mailing, ownership = {}, execution = null) {
+function buildCrontab(name, command, schedule, stopped, logging, mailing, ownership = {}, execution = null, dependencies = []) {
   return {
     name,
     command,
     execution_mode: execution?.mode === 'structured' ? 'structured' : undefined,
     structured_execution: execution?.mode === 'structured' ? execution.definition : undefined,
+    dependencies,
     schedule,
     ...(stopped !== null && { stopped }),
     timestamp: new Date().toString(),
@@ -195,6 +201,8 @@ exports.crontab_db_file = crontabDbFile;
 exports.apply_docker_crontab = applyDockerCrontab;
 exports.scheduler_reload_state_file = schedulerReloadStateFile;
 
+exports.exportConfiguration = (destination) => db.exportConfigurationSnapshot(destination);
+
 exports.listExecutionTargets = () => db.listExecutionTargets();
 exports.updateExecutionTargetHealth = (id, status, version, lastSeenAt) => db.updateExecutionTargetHealth(id, status, version, lastSeenAt);
 exports.listExecutionEnvironments = (filters) => db.listExecutionEnvironments(filters);
@@ -216,25 +224,41 @@ exports.deleteExecutionEnvironment = (id, revision) => db.deleteExecutionEnviron
 exports.addEnvironmentValidation = (id, validation) => db.addEnvironmentValidation(id, validation);
 exports.listEnvironmentValidations = (id, limit) => db.listEnvironmentValidations(id, limit);
 
-exports.create_new = (name, command, schedule, logging, mailing, ownership = {}, callback = () => {}, structuredExecution = null) => {
-  const execution = structuredExecution ? { mode: 'structured', definition: structuredExecution } : null;
-  const tab = buildCrontab(name, command, schedule, false, logging, mailing, ownership, execution);
-  tab._id = crypto.randomUUID();
-  tab.created = Date.now();
-  tab.saved = false;
-  db.insert(tab, callback);
+exports.create_new = (name, command, schedule, logging, mailing, ownership = {}, callback = () => {}, structuredExecution = null, dependencies = []) => {
+  try {
+    const execution = structuredExecution ? { mode: 'structured', definition: structuredExecution } : null;
+    const normalisedDependencies = normaliseDependencies(dependencies);
+    const tab = buildCrontab(name, command, schedule, false, logging, mailing, ownership, execution, normalisedDependencies);
+    tab._id = crypto.randomUUID();
+    tab.created = Date.now();
+    tab.saved = false;
+    validateDependencyGraph(tab._id, normalisedDependencies, db.getAllData());
+    db.insert(tab, (error) => {
+      if (error) return callback(error);
+      callback(null, tab);
+    });
+  } catch (error) {
+    callback(error);
+  }
 };
 
 exports.update = (_id, data, callback = () => {}) => {
   if (typeof _id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(_id)) {
     return callback(new Error('Invalid job id'));
   }
-  const execution = data.execution_mode === 'structured'
-    ? { mode: 'structured', definition: data.structured_execution }
-    : null;
-  const tab = buildCrontab(data.name, data.command, data.schedule, null, data.logging, data.mailing, {}, execution);
-  tab.saved = false;
-  db.update({ _id }, { $set: tab }, callback);
+  try {
+    const execution = data.execution_mode === 'structured'
+      ? { mode: 'structured', definition: data.structured_execution }
+      : null;
+    const normalisedDependencies = normaliseDependencies(data.dependencies);
+    const existing = db.getAllData();
+    validateDependencyGraph(_id, normalisedDependencies, existing.map((job) => job._id === _id ? { ...job, dependencies: normalisedDependencies } : job));
+    const tab = buildCrontab(data.name, data.command, data.schedule, null, data.logging, data.mailing, {}, execution, normalisedDependencies);
+    tab.saved = false;
+    db.update({ _id }, { $set: tab }, callback);
+  } catch (error) {
+    callback(error);
+  }
 };
 
 exports.status = (_id, stopped, callback = () => {}) => {
@@ -389,7 +413,21 @@ function recordOutput(tab, result, operationId) {
 
 // The execution history is diagnostic, never operational: a failure to store it must not turn a
 // completed run into a failed one, so the error is surfaced in the audit log instead of thrown.
-function recordExecution({ job, operationId, trigger, actor, startedAt, status, result, runtime = executionRuntime, runParameters = null }) {
+function recordExecution({
+  job,
+  operationId,
+  trigger,
+  actor,
+  startedAt,
+  status,
+  result,
+  runtime = executionRuntime,
+  runParameters = null,
+  dependencyOrigin = null,
+  dependencyReason = null,
+  dependencySourceJobId = null,
+  forcedNote = null,
+}) {
   try {
     db.createExecution({
       operationId,
@@ -406,6 +444,10 @@ function recordExecution({ job, operationId, trigger, actor, startedAt, status, 
       outputExceeded: result.outputExceeded,
       runtime,
       runParameters,
+      dependencyOrigin,
+      dependencyReason,
+      dependencySourceJobId,
+      forcedNote,
     });
   } catch (error) {
     audit({ operationId, type: 'execution_history', jobId: job._id, status: 'failed', error: error.message });
@@ -420,6 +462,127 @@ function shouldSendMail(mailing, failed) {
 }
 
 let dispatchMailer = defaultMailerSpawn;
+
+const dependentStartsInProgress = new Set();
+const dependencyPropagationInProgress = new Set();
+
+function getDependencyState(job, now = Date.now()) {
+  return evaluateDependencies(job, db.getAllData(), db, now);
+}
+
+function reasonFingerprint(reason) {
+  return reason ? JSON.stringify(reason) : '';
+}
+
+function deliverDependencyBlockMail(job, operationId, reason) {
+  if (!job.mailing?.profileId) return false;
+  const now = Date.now();
+  const alertState = db.getAlertState(job._id);
+  const decision = failureAlertDue(job.mailing, {
+    consecutiveFailures: 1,
+    lastAlertAt: alertState ? alertState.lastAlertAt : null,
+    now,
+  });
+  if (!decision.send) {
+    audit({ operationId, type: 'mail', jobId: job._id, status: 'skipped', reason: decision.reason, dependencyBlocked: true });
+    return false;
+  }
+  db.recordAlert(job._id, now, 1);
+  const child = dispatchMailer([
+    job._id,
+    operationId,
+    'blocked',
+    '0',
+    'blocked',
+    JSON.stringify(reason || {}),
+  ]);
+  watchMailerProcess(child, { operationId, jobId: job._id });
+  if (child.unref) child.unref();
+  return true;
+}
+
+function recordBlockedExecution(job, {
+  operationId = crypto.randomUUID(),
+  trigger = 'scheduled',
+  actor = null,
+  reason = null,
+  sourceJobId = null,
+  runtime = executionRuntime,
+} = {}) {
+  const now = Date.now();
+  const result = {
+    exitCode: null,
+    signal: null,
+    durationMs: 0,
+    terminationReason: null,
+    outputExceeded: false,
+  };
+  recordExecution({
+    job,
+    operationId,
+    trigger,
+    actor,
+    startedAt: now,
+    status: EXECUTION_STATES.BLOCKED,
+    result,
+    runtime,
+    dependencyReason: reason,
+    dependencySourceJobId: sourceJobId,
+  });
+  audit({
+    operationId,
+    type: 'dependency',
+    jobId: job._id,
+    trigger,
+    actor,
+    status: 'blocked',
+    reason,
+  });
+  deliverDependencyBlockMail(job, operationId, reason);
+  reevaluateDependents(job._id);
+  return operationId;
+}
+
+function reevaluateDependents(sourceJobId) {
+  if (dependencyPropagationInProgress.has(sourceJobId)) return;
+  dependencyPropagationInProgress.add(sourceJobId);
+  try {
+    const jobs = db.getAllData();
+    const dependents = jobs.filter((job) => Array.isArray(job.dependencies)
+      && job.dependencies.some((dependency) => dependency.jobId === sourceJobId));
+    for (const job of dependents) {
+      if (job.stopped) continue;
+      const evaluation = evaluateDependencies(job, jobs, db);
+      if (!evaluation.satisfied) {
+        const latest = db.getLatestExecution(job._id);
+        if (!(latest?.status === EXECUTION_STATES.BLOCKED
+          && reasonFingerprint(latest.dependencyReason) === reasonFingerprint(evaluation.reason))) {
+          recordBlockedExecution(job, {
+            trigger: 'dependency',
+            actor: 'dependency',
+            reason: evaluation.reason,
+            sourceJobId,
+          });
+        }
+        continue;
+      }
+      const hasAfterMode = job.dependencies.some((dependency) =>
+        dependency.jobId === sourceJobId && dependency.mode === 'after');
+      if (hasAfterMode && !dependentStartsInProgress.has(job._id)) {
+        dependentStartsInProgress.add(job._id);
+        exports.runjob(job._id, {
+          trigger: 'dependency',
+          actor: 'dependency',
+          sourceJobId,
+        }, () => {
+          dependentStartsInProgress.delete(job._id);
+        }, { trigger: 'dependency', sourceJobId });
+      }
+    }
+  } finally {
+    dependencyPropagationInProgress.delete(sourceJobId);
+  }
+}
 
 // Decides whether a failing run should be announced, and keeps the state that makes the next
 // decision possible. The alert is recorded when the decision to send is taken, not when delivery
@@ -570,6 +733,22 @@ exports.runjob = (_id, auditContext = {}, callback = () => {}, dispatchOptions =
     if (err || !docs.length) return callback(err || new Error('Job not found'));
     const res = docs[0];
     const operationId = dispatchOptions.operationId || crypto.randomUUID();
+    const trigger = dispatchOptions.trigger || auditContext.trigger || 'scheduled';
+    const dependencyEvaluation = getDependencyState(res);
+    if (dependencyEvaluation.blocked) {
+      recordBlockedExecution(res, {
+        operationId,
+        trigger,
+        actor: auditContext.actor || (trigger === 'dependency' ? 'dependency' : 'system-cron'),
+        reason: dependencyEvaluation.reason,
+        sourceJobId: dispatchOptions.sourceJobId || auditContext.sourceJobId || null,
+      });
+      const dependencyError = Object.assign(
+        new Error('The task is blocked by unmet dependencies'),
+        { statusCode: 409, code: 'DEPENDENCY_BLOCKED', reason: dependencyEvaluation.reason },
+      );
+      return callback(dependencyError);
+    }
     let plan;
     try {
       if (dispatchOptions.expectedFingerprint) {
@@ -583,7 +762,7 @@ exports.runjob = (_id, auditContext = {}, callback = () => {}, dispatchOptions =
       plan = prepareJobExecution(res);
     } catch (dispatchError) {
       audit({
-        operationId, type: 'execution_dispatch', jobId: _id, trigger: 'scheduled',
+        operationId, type: 'execution_dispatch', jobId: _id, trigger,
         status: dispatchError.code === 'EXECUTOR_UNAVAILABLE' ? 'unreachable' : 'rejected',
         errorCode: dispatchError.code || 'DISPATCH_REJECTED', ...auditContext,
       });
@@ -599,9 +778,12 @@ exports.runjob = (_id, auditContext = {}, callback = () => {}, dispatchOptions =
       // consecutive failures is what that decision depends on.
       if (!result.dispatchStatus) {
         recordExecution({
-          job: res, operationId, trigger: 'scheduled', startedAt,
+          job: res, operationId, trigger, startedAt,
           status: resolveTerminalState(error, result), result, runtime: plan.runtime,
+          dependencyOrigin: trigger === 'dependency' ? 'dependency' : null,
+          dependencySourceJobId: dispatchOptions.sourceJobId || auditContext.sourceJobId || null,
         });
+        reevaluateDependents(res._id);
         if (output) deliverMail(res, operationId, result, failed);
         else if (shouldSendMail(res.mailing, failed)) audit({ operationId, type: 'mail', jobId: res._id, status: 'skipped', reason: 'output_unavailable' });
         applyRetention();
@@ -879,6 +1061,14 @@ exports.getExecutionPanel = (job) => ({
   schedule: job.schedule,
   stopped: Boolean(job.stopped),
   nextRun: nextScheduledRun(job),
+  dependencyState: getDependencyState(job),
+  dependencies: (job.dependencies || []).map((dependency) => {
+    const prerequisite = db.getAllData().find((item) => item._id === dependency.jobId);
+    return {
+      ...dependency,
+      name: prerequisite?.name || dependency.jobId,
+    };
+  }),
   ...db.summariseExecutions(job._id),
   // Surfacing the alert state is what makes a deliberate silence legible: an operator can see the
   // cooldown is holding rather than assume the alert path is broken.
@@ -892,6 +1082,7 @@ exports.countConsecutiveFailuresByJob = (jobIds) => db.countConsecutiveFailuresB
 exports.listLatestScheduledExecutionsAfter = (jobIds, since) => db.listLatestScheduledExecutionsAfter(jobIds, since);
 exports.getNextScheduledRun = nextScheduledRun;
 exports.getScheduledDayState = scheduledDayState;
+exports.getDependencyState = getDependencyState;
 
 // options.parameters: values submitted for the task's run parameters.
 // options.authorizeParameters(resolved): throws to refuse the run, e.g. for role or confirmation checks.
@@ -913,6 +1104,62 @@ exports.startManualRun = (_id, auditContext = {}, callback = () => {}, options =
       return callback(parameterError);
     }
     const parameterAudit = runParameters ? { parameters: runParameters.values, parametersDigest: runParameters.digest } : {};
+    const force = options.force === true;
+    const forcedNote = typeof options.forcedNote === 'string' ? options.forcedNote.trim() : '';
+    if (force && (!forcedNote || forcedNote.length > 500)) {
+      return callback(Object.assign(new Error('A forced execution requires a note of 1 to 500 characters'), {
+        statusCode: 422,
+        code: 'FORCED_NOTE_REQUIRED',
+      }));
+    }
+    const dependencyEvaluation = getDependencyState(job);
+    if (dependencyEvaluation.blocked && !force) {
+      const now = Date.now();
+      const result = {
+        blocked: true,
+        exitCode: null,
+        signal: null,
+        durationMs: 0,
+        terminationReason: null,
+        outputExceeded: false,
+        reason: dependencyEvaluation.reason,
+      };
+      db.createManualRun({
+        operationId,
+        jobId: _id,
+        actor,
+        status: EXECUTION_STATES.BLOCKED,
+        startedAt: now,
+        completedAt: now,
+        result,
+      });
+      recordExecution({
+        job,
+        operationId,
+        trigger: 'manual',
+        actor,
+        startedAt: now,
+        status: EXECUTION_STATES.BLOCKED,
+        result,
+        runParameters: runParameters ? runParameters.values : null,
+        dependencyOrigin: 'dependency',
+        dependencyReason: dependencyEvaluation.reason,
+      });
+      audit({
+        operationId,
+        type: 'manual_run',
+        jobId: _id,
+        trigger: 'manual',
+        actor,
+        status: 'blocked',
+        reason: dependencyEvaluation.reason,
+        ...auditContext,
+        ...parameterAudit,
+      });
+      deliverDependencyBlockMail(job, operationId, dependencyEvaluation.reason);
+      reevaluateDependents(job._id);
+      return callback(null, exports.getManualRun(operationId));
+    }
     let plan;
     try {
       plan = prepareJobExecution(job, runParameters ? { arguments: runParameters.arguments } : {});
@@ -964,7 +1211,10 @@ exports.startManualRun = (_id, auditContext = {}, callback = () => {}, options =
       recordExecution({
         job, operationId, trigger: 'manual', actor, startedAt, status, result, runtime: plan.runtime,
         runParameters: runParameters ? runParameters.values : null,
+        dependencyOrigin: force ? 'forced' : null,
+        forcedNote: force ? forcedNote : null,
       });
+      reevaluateDependents(job._id);
       if (output) deliverMail(job, operationId, result, failed);
       else if (shouldSendMail(job.mailing, failed)) audit({ operationId, type: 'mail', jobId: job._id, status: 'skipped', reason: 'output_unavailable' });
       applyRetention();
@@ -1207,7 +1457,7 @@ function validateImportedJob(document, { preserveMetadata = false, environmentId
 
   const accepted = new Set([
     '_id', 'name', 'command', 'schedule', 'stopped', 'logging', 'mailing', 'timestamp', 'created', 'saved',
-    'hook', 'owner', 'createdBy', 'needsPublishReview', 'execution_mode', 'structured_execution',
+    'hook', 'owner', 'createdBy', 'needsPublishReview', 'execution_mode', 'structured_execution', 'dependencies',
   ]);
   for (const key of Object.keys(document)) {
     if (!accepted.has(key)) throw new Error(`Unsupported imported field: ${key}`);
@@ -1257,6 +1507,12 @@ function validateImportedJob(document, { preserveMetadata = false, environmentId
     }
     if (normalisedMailing.profileId) getProfile(normalisedMailing.profileId);
   }
+  let normalisedDependencies = [];
+  try {
+    normalisedDependencies = normaliseDependencies(document.dependencies);
+  } catch (error) {
+    throw new Error(`Imported job has invalid dependencies: ${error.message}`);
+  }
 
   const normalised = {
     name: document.name,
@@ -1268,6 +1524,7 @@ function validateImportedJob(document, { preserveMetadata = false, environmentId
     stopped: document.stopped === true,
     logging: document.logging === true || document.logging === 'true',
     mailing: normalisedMailing,
+    dependencies: normalisedDependencies,
     created: Date.now(),
     saved: false,
     timestamp: new Date().toString(),
@@ -1423,6 +1680,7 @@ exports.normalise_database = (temporaryFile, callback, options = {}) => {
         const job = validateImportedJob(document, { ...options, environmentIds, environmentTargets });
         return options.preserveMetadata ? job : { ...job, _id: crypto.randomUUID() };
       });
+      for (const job of jobs) validateDependencyGraph(job._id, job.dependencies || [], jobs);
       createDatabaseFile(normalisedFile, jobs, catalog, userRecords);
       fs.rmSync(temporaryFile, { force: true });
       fs.renameSync(normalisedFile, temporaryFile);

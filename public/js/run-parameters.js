@@ -821,6 +821,7 @@
       commandPrefix: (options.environment ? [options.environment.executable_path] : []).concat([execution.script_path]),
       onStarted: options.onStarted,
       runUrl: options.runUrl,
+      force: options.force === true,
     };
     var subtitle = [job.name || job._id];
     if (options.environment) subtitle.push(options.environment.runtime_type, options.environment.target_id);
@@ -831,6 +832,18 @@
     runState.definitions.forEach(function(definition) {
       fields.appendChild(renderRunField(definition, options.initialValues));
     });
+    if (runState.force) {
+      var forceGroup = el('div', 'run-parameters-force mt-2');
+      var warning = el('p', 'text-warning-emphasis mb-2', tr('forcedExecutionBody'));
+      var label = el('label', 'form-label', tr('forcedExecutionNote'));
+      label.htmlFor = 'forced-execution-note';
+      var note = el('textarea', 'form-control');
+      note.id = 'forced-execution-note';
+      note.rows = 3;
+      note.maxLength = 500;
+      forceGroup.append(warning, label, note);
+      fields.appendChild(forceGroup);
+    }
     document.getElementById('run-parameters-confirm-list').replaceChildren();
     updateRunForm();
     var modalElement = document.getElementById('run-parameters-modal');
@@ -845,16 +858,33 @@
   function submitRunForm(event) {
     event.preventDefault();
     if (!runState) return;
+    if (runState.force) {
+      var forceNote = document.getElementById('forced-execution-note');
+      if (!forceNote || !forceNote.value.trim()) {
+        setFormError(tr('forcedExecutionNote'));
+        if (forceNote) forceNote.focus();
+        return;
+      }
+    }
     var resolved = updateRunForm();
     if (!resolved) return;
     var submit = document.getElementById('run-parameters-submit');
     submit.disabled = true;
     var state = runState;
+    var payload = {
+      _id: state.job._id,
+      parameters: collectValues(),
+      confirmed: confirmedNames(),
+    };
+    if (state.force) {
+      payload.force = true;
+      payload.forcedNote = (document.getElementById('forced-execution-note')?.value || '').trim();
+    }
     $.ajax({
       url: state.runUrl,
       method: 'POST',
       contentType: 'application/json',
-      data: JSON.stringify({ _id: state.job._id, parameters: collectValues(), confirmed: confirmedNames() }),
+      data: JSON.stringify(payload),
     }).done(function(result) {
       bootstrap.Modal.getOrCreateInstance(document.getElementById('run-parameters-modal')).hide();
       if (state.onStarted) state.onStarted(result.operationId);

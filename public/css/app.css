@@ -263,6 +263,15 @@ div.dt-container div.jobs-search-cell input { display: block; min-width: 0; max-
 .job-state-published { color: #08775a; background: #e4f8f0; }
 .job-state-local { color: #9b6100; background: #fff3db; }
 .job-state-stopped { color: #5a687b; background: #e8edf4; }
+.job-state-blocked { color: #a62d3a; background: #fdebec; }
+.job-state-dependency { color: #315d9b; background: #edf4ff; }
+.dependency-section { margin-top: 1.5rem; padding-top: 1.3rem; border-top: 1px solid var(--app-border); }
+.dependency-row { display: grid; grid-template-columns: minmax(9rem, 1.2fr) minmax(10rem, 1fr) minmax(10rem, 1fr) 7rem 2.25rem; gap: .5rem; align-items: center; }
+.dependency-remove { width: 2.25rem; height: 2.25rem; padding: 0; }
+@media (max-width: 900px) {
+  .dependency-row { grid-template-columns: 1fr 1fr; }
+  .dependency-remove { justify-self: end; }
+}
 .job-row-stopped > * { color: #4b5d75; background: #f1f5f9 !important; }
 .job-row-stopped code { color: #526783; }
 .job-row-stopped .text-muted { color: #62748d !important; }

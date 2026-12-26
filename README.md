@@ -21,6 +21,7 @@ This fork extends the original visual crontab management interface with producti
 - Server-only SMTP profiles: task records store only a `profileId` and delivery policy, never mail credentials.
 - Per-task failure alerting after N consecutive failures, with a cooldown and a clear-on-success reset, so one bad afternoon does not become a hundred emails and a transient failure does not become an alert.
 - A per-task execution panel with retained run history: last run, duration, exit code, last successful run, next scheduled run, and consecutive failures, without opening one log per task.
+- Process dependencies with success, error, or any-result conditions, automatic start-after chaining, pre-start checks, validity windows, propagated blocked state, and forced manual execution with an audit note.
 - Task list filters by last run (success, error, running, never run), schedule state, and publication state, combinable with search.
 - Atomic, mutex-protected import, restore, and backup workflows with count- and age-based retention.
 - Bounded command execution with timeouts, output limits, termination handling, structured audit events, correlation IDs, and log rotation.
@@ -47,6 +48,12 @@ The Calendar menu shows a weekly forecast, not execution history. Paused tasks, 
 Every row has an execution panel that answers, for one task, when it last ran, how long it took, what it returned, when it last worked, how many failures have stacked up, and when it is next due. Recent executions are listed with their trigger, so a failure can be found without opening one log per task.
 
 ![Dark theme execution panel in Portuguese, showing last run, outcome, last successful run, next scheduled run, consecutive failures, last alert sent, and the recent execution list](docs/images/execution-panel-dark.png)
+
+### Process dependencies
+
+A task can require one or more Executor tasks. Each dependency defines a result condition (`success`, `error`, or `any`), a mode (`start after` or `check before start`), and an optional validity window in minutes. Empty validity means the prerequisite result must have completed after the dependent task's last actual execution.
+
+An unmet dependency creates a `blocked` execution, sends the configured task email alert, and propagates to tasks that depend on it. Operators may choose **Run anyway** and must add a note that is retained in the execution history. A forced run can satisfy downstream dependencies. Cycles are rejected when saving, and dependencies are intentionally omitted from configuration exports.
 
 ## Operational flow
 

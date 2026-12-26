@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Process dependencies between Executor tasks, with success, error or any-result conditions, validity windows, start-after and pre-start check modes, propagated blocked state, email alerts and manual forced execution with a retained note.
+- Migration `0005_process_dependencies` for dependency metadata in execution history.
+- A task dependency editor, blocked/dependency badges, execution origin labels and configuration export sanitization.
+- A bilingual SDD at `docs/CRONTAB_UI_V0.9.0_PROCESS_DEPENDENCIES_SDD.md`.
+
 ### Fixed
 
 - Published scheduled commands now pass the effective `COMMAND_MAX_BUFFER` to the runner, so scheduled runs use the configured output limit instead of the 1 MiB default.

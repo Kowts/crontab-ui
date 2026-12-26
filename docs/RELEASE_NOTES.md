@@ -1,5 +1,33 @@
 # Release notes
 
+## Unreleased
+
+### Highlights
+
+- Executor tasks can depend on the latest eligible result of other Executor tasks.
+- Dependencies support `success`, `error`, and `any` conditions plus `start after` or
+  `check before start` modes.
+- Optional validity windows use a result from the last N minutes or require a result
+  since the dependent task's previous execution.
+- Unmet dependencies create blocked executions, propagate the blocked state and send
+  the configured email alert.
+- Operators can force a blocked manual execution only with a 1–500 character note.
+- Execution history distinguishes dependency-triggered, blocked and forced executions.
+- Configuration database export intentionally omits task dependencies.
+
+### Upgrade notes
+
+This adds migration `0005_process_dependencies`. Existing task documents remain
+compatible and task dependencies are stored locally. Back up the SQLite database
+before upgrading, as for any release.
+
+### Validation
+
+The feature is covered by focused dependency tests and the existing Vitest suite.
+ESLint, the complete 468-test suite and coverage thresholds pass on Windows. Docker
+integration and visual browser validation remain environment-dependent and require
+Linux/Docker or a configured Chromium instance.
+
 ## 0.8.0
 
 ### Highlights
