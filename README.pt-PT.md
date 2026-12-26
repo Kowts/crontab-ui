@@ -53,6 +53,12 @@ Uma tarefa pode depender de uma ou mais tarefas do Executor. Cada dependência d
 
 Uma dependência não satisfeita cria uma execução `bloqueada`, envia o alerta de e-mail configurado da tarefa e propaga o bloqueio às tarefas dependentes. Um operador pode escolher **Executar mesmo assim** e deve indicar um motivo que fica no histórico. Uma execução forçada pode satisfazer dependências a jusante. Os ciclos são rejeitados ao guardar e as dependências são deliberadamente omitidas das exportações de configuração.
 
+### Documentação técnica
+
+A documentação técnica e operacional em português é complementada por
+[`docs/Documentacao_Aplicacao_Web_CrontabUI.docx`](docs/Documentacao_Aplicacao_Web_CrontabUI.docx),
+com arquitectura, ciclo das tarefas, execução, dependências, segurança e operação.
+
 ![Painel de execução em tema escuro, com a última execução, o resultado, a última execução com sucesso, a próxima execução agendada, as falhas consecutivas, o último alerta enviado e a lista de execuções recentes](docs/images/execution-panel-dark.png)
 
 ## Fluxo operacional

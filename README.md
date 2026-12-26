@@ -55,6 +55,12 @@ A task can require one or more Executor tasks. Each dependency defines a result 
 
 An unmet dependency creates a `blocked` execution, sends the configured task email alert, and propagates to tasks that depend on it. Operators may choose **Run anyway** and must add a note that is retained in the execution history. A forced run can satisfy downstream dependencies. Cycles are rejected when saving, and dependencies are intentionally omitted from configuration exports.
 
+### Technical documentation
+
+The bilingual technical and operational documentation is complemented by
+[`docs/Documentacao_Aplicacao_Web_CrontabUI.docx`](docs/Documentacao_Aplicacao_Web_CrontabUI.docx),
+covering architecture, task lifecycle, execution, dependencies, security and operations.
+
 ## Operational flow
 
 ```mermaid
