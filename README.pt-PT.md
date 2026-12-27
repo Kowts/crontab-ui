@@ -38,11 +38,11 @@ A página inicial responde primeiro às questões operacionais: se o agendador e
 
 O menu Calendário apresenta uma previsão semanal, não um histórico de execuções. São excluídas tarefas pausadas, configurações com alterações por publicar ou que exigem revisão de publicação e agendamentos `@reboot`. Como a base de dados não conserva versões anteriores das configurações publicadas, uma tarefa alterada ou eliminada pode continuar no crontab instalado apesar de estar ausente do calendário. O calendário avisa se o cálculo atingir o limite de 20 000 ocorrências. Usa o fuso horário local do serviço web, que deve ser configurado de forma consistente com o agendador.
 
-![Tema escuro com proprietário da tarefa, estado de publicação local, códigos dos processos e controlos operacionais](docs/images/task-list-dark.png)
+![Tema escuro com proprietário da tarefa, estado de publicação local, códigos obrigatórios dos processos e controlos operacionais](docs/images/task-list-dark.png)
 
 ### Criar uma tarefa
 
-![Diálogo em tema escuro para criar uma tarefa, com código opcional do processo, atalhos de agendamento, expressão cron legível e política de notificação](docs/images/new-task-dark.png)
+![Diálogo em tema escuro para criar uma tarefa, com código obrigatório do processo, atalhos de agendamento, expressão cron legível e política de notificação](docs/images/new-task-dark.png)
 
 ### Painel de execução
 

@@ -28,8 +28,8 @@ database before upgrading, as for any release.
 
 ### Validation
 
-The feature is covered by focused dependency tests and the existing Vitest suite.
-ESLint, the complete 468-test suite and coverage thresholds pass on Windows. Docker
+The feature is covered by focused dependency and process-code tests and the existing Vitest suite.
+ESLint, the complete 476-test suite and coverage thresholds pass on Windows. Docker
 integration and visual browser validation remain environment-dependent and require
 Linux/Docker or a configured Chromium instance.
 

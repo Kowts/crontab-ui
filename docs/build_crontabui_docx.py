@@ -494,6 +494,7 @@ table(
         ["1.3", "27-12-2026", "Equipa de desenvolvimento", "Adição do process_code obrigatório às tarefas criadas/editadas, API e formulários; compatibilidade na importação/restauro."],
         ["1.4", "27-12-2026", "Equipa de desenvolvimento", "Actualização das capturas da lista, formulário e painel de execução para mostrar o process_code."],
         ["1.5", "27-12-2026", "Equipa de desenvolvimento", "Reposicionamento dos códigos nas capturas e instruções reproduzíveis para regenerar a documentação."],
+        ["1.6", "27-12-2026", "Equipa de desenvolvimento", "Regra final de process_code obrigatório na criação/edição e compatibilidade explícita de importação/restauro."],
     ],
 )
 heading("Objectivo e âmbito", 2)
@@ -1141,7 +1142,7 @@ table(
         ["CA-15", "Restauro", "Tarefas restauradas exigem revisão antes da publicação."],
         ["CA-16", "process_code válido", "Campo é guardado e devolvido pela API sem alterar o _id."],
         ["CA-17", "process_code duplicado", "Guardar/importar recusam o código com conflito."],
-        ["CA-18", "process_code omitido", "Tarefa antiga continua válida e o campo fica null na API."],
+        ["CA-18", "process_code omitido em dados legados", "Importação/restauro pode conservar o legado; criação/edição exige o código."],
     ],
 )
 
@@ -1150,7 +1151,7 @@ table(
     ["Termo", "Definição"],
     [
         ["Tarefa", "Configuração cron ou execução local gerida pelo Crontab UI."],
-        ["process_code", "Identificador externo opcional e único atribuído à tarefa pela Automation Hub."],
+        ["process_code", "Identificador externo obrigatório na criação/edição e único atribuído à tarefa pela Automation Hub."],
         ["Runner", "Processo que resolve e executa uma tarefa agendada."],
         ["Operation ID", "UUID correlacionado na execução, histórico e auditoria."],
         ["Trigger", "Origem da execução: manual, scheduled ou dependency."],

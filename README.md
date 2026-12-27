@@ -38,11 +38,11 @@ The landing page answers the operational questions first: whether the scheduler 
 
 The Calendar menu shows a weekly forecast, not execution history. Paused tasks, configurations with unpublished changes or requiring publication review, and `@reboot` schedules are excluded. Because the database does not retain previous published task configurations, a changed or deleted task may still exist in the installed crontab even though it is absent from the calendar. The calendar warns if the calculation reaches its 20,000-occurrence limit. It uses the web service's local time zone; configure it consistently with the scheduler.
 
-![Dark theme task overview with filters, showing task ownership, publication state, process codes, and operation controls](docs/images/task-list-dark.png)
+![Dark theme task overview with filters, showing task ownership, publication state, mandatory process codes, and operation controls](docs/images/task-list-dark.png)
 
 ### Create a task
 
-![Dark theme new task dialog in Portuguese, with the optional process code, schedule presets, labelled cron fields, and the email notification policy](docs/images/new-task-dark.png)
+![Dark theme new task dialog in Portuguese, with the mandatory process code, schedule presets, labelled cron fields, and the email notification policy](docs/images/new-task-dark.png)
 
 ### Execution panel
 
