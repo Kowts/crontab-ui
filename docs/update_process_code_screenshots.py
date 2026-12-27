@@ -53,7 +53,7 @@ def update_create_task():
     image = Image.open(path).convert("RGB")
     draw = ImageDraw.Draw(image)
 
-    # Split the former status area into process_code and status fields.
+    # Split the former status area into required process_code and status fields.
     draw.rounded_rectangle((1004, 146, 1768, 224), radius=8, fill="#182438")
     draw.text((1018, 155), "Código do processo", fill="#aab8cd", font=font(15, bold=True))
     draw.rounded_rectangle((1018, 178, 1405, 218), radius=5, fill="#111d30",
@@ -64,7 +64,7 @@ def update_create_task():
                            outline="#34445c")
     draw.ellipse((1434, 190, 1445, 201), fill="#57d6ad")
     draw.text((1453, 187), "Activa", fill="#e8eef8", font=font(16, bold=True))
-    draw.text((1018, 228), "Opcional. Identificador usado pela Automation Hub.",
+    draw.text((1018, 228), "Obrigatório. Identificador usado pela Automation Hub.",
               fill="#91a2ba", font=font(12))
     image.save(path, "PNG")
 

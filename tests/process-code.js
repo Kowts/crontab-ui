@@ -63,6 +63,20 @@ describe('process_code', () => {
     expect(() => assertProcessCodeUnique(null, jobs)).not.toThrow();
   });
 
+  it('requires process_code when creating a task through the save API', async () => {
+    const client = supertest(app);
+    await csrfPost(client, '/save').send({
+      _id: -1,
+      name: 'missing-process-code',
+      process_code: '',
+      command: 'echo missing',
+      schedule: '* * * * *',
+      logging: false,
+      mailing: {},
+    }).expect(422)
+      .expect(({ body }) => expect(body.code).toBe('PROCESS_CODE_REQUIRED'));
+  });
+
   it('coexists with internal task ids and is available through the task API', async () => {
     const job = await createJob('process-code-api', 'ETL-DSI-063');
     expect(job).toMatchObject({ _id: expect.any(String), process_code: 'ETL-DSI-063' });
@@ -83,7 +97,7 @@ describe('process_code', () => {
     });
   });
 
-  it('rejects duplicate codes on save and permits clearing an existing code', async () => {
+  it('rejects duplicate codes and clearing a required code on save', async () => {
     await createJob('process-code-first', 'ETL-DSI-064');
     const second = await createJob('process-code-second', null);
     const client = supertest(app);
@@ -119,10 +133,10 @@ describe('process_code', () => {
       mailing: {},
       execution_mode: 'command',
       command: 'echo process-code',
-    }).expect(200);
+    }).expect(422);
 
     const updated = await new Promise((resolve) => crontab.get_crontab(second._id, (_error, job) => resolve(job)));
-    expect(updated.process_code).toBeNull();
+    expect(updated.process_code).toBe('RPA-DSI-010');
   });
 
   it('snapshots process_code in execution history', async () => {

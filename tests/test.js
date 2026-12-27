@@ -54,6 +54,26 @@ function withCsrf(client) {
       .set('Cookie', `crontab_ui_csrf=${encodeURIComponent(testCsrfToken)}`)
       .set('X-CSRF-Token', testCsrfToken);
   }
+  const originalPost = client.post.bind(client);
+  client.post = (url, ...args) => {
+    const testRequest = originalPost(url, ...args);
+    if (url !== '/save') return testRequest;
+    const originalSend = testRequest.send.bind(testRequest);
+    testRequest.send = (body) => {
+      if (body && typeof body === 'object' && (body._id === -1 || body._id === '-1')
+        && !Object.hasOwn(body, 'process_code')) {
+        body = { ...body, process_code: `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}` };
+      }
+      if (body && typeof body === 'object'
+        && typeof body._id === 'string'
+        && /^[A-Za-z0-9_-]{1,64}$/.test(body._id)
+        && !Object.hasOwn(body, 'process_code')) {
+        body = { ...body, process_code: `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}` };
+      }
+      return originalSend(body);
+    };
+    return testRequest;
+  };
   return client;
 }
 
@@ -876,7 +896,7 @@ describe('Execution environment API', () => {
     expect(created.body).toMatchObject({ code, revision: 1, validation_status: 'pending' });
 
     const taskPayload = {
-      _id: '-1', name: 'Structured catalog task', schedule: '0 2 * * *', logging: false, mailing: {},
+      _id: '-1', process_code: 'TEST-STRUCTURED-CATALOG', name: 'Structured catalog task', schedule: '0 2 * * *', logging: false, mailing: {},
       execution_mode: 'structured',
       structured_execution: {
         environment_id: id, script_path: '/opt/etl/main.py', working_directory: '/opt/etl',
@@ -889,7 +909,13 @@ describe('Execution environment API', () => {
     expect(structuredJob).toMatchObject({ execution_mode: 'structured', structured_execution: taskPayload.structured_execution });
     expect(structuredJob.command).toBeUndefined();
     expect((await request(app).get(`/api/execution-environments/${id}/tasks`).expect(200)).body)
-      .toContainEqual({ id: structuredJob._id, process_code: null, name: taskPayload.name, schedule: taskPayload.schedule, stopped: false });
+      .toContainEqual(expect.objectContaining({
+        id: structuredJob._id,
+        process_code: 'TEST-STRUCTURED-CATALOG',
+        name: taskPayload.name,
+        schedule: taskPayload.schedule,
+        stopped: false,
+      }));
     await request(app).post('/runjob').send({ _id: structuredJob._id }).expect(503);
     const scheduledError = await new Promise((resolve) => crontab.runjob(structuredJob._id, (_error, _result) => resolve(_error)));
     expect(scheduledError).toMatchObject({ statusCode: 503, code: 'EXECUTOR_UNAVAILABLE' });
@@ -919,7 +945,7 @@ describe('Execution environment API', () => {
       executable_path: '/opt/etl/main-env/bin/python',
     }).expect(201);
     const taskPayload = {
-      _id: '-1', name: 'Environment deletion dependency', schedule: '0 3 * * *', logging: false, mailing: {},
+      _id: '-1', process_code: 'TEST-ENV-DELETION', name: 'Environment deletion dependency', schedule: '0 3 * * *', logging: false, mailing: {},
       execution_mode: 'structured',
       structured_execution: {
         environment_id: created.body.id, script_path: '/opt/etl/main.py', working_directory: '/opt/etl',
@@ -5615,7 +5641,7 @@ describe('Run parameters on structured tasks', () => {
 
   function taskPayload(environmentId, overrides = {}) {
     return {
-      _id: '-1', name: `Parameterised ${crypto.randomUUID().slice(0, 8)}`, schedule: '0 2 * * *', logging: false, mailing: {},
+      _id: '-1', process_code: `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, name: `Parameterised ${crypto.randomUUID().slice(0, 8)}`, schedule: '0 2 * * *', logging: false, mailing: {},
       execution_mode: 'structured',
       structured_execution: {
         environment_id: environmentId, script_path: '/opt/etl/main.py', working_directory: '/opt/etl',

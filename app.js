@@ -49,7 +49,7 @@ const {
   validateEnvironmentFilters,
 } = require('./config/execution-environments');
 const { normaliseDependencies } = require('./config/dependencies');
-const { normaliseProcessCode } = require('./config/process-code');
+const { requireProcessCode } = require('./config/process-code');
 
 dayjs.extend(relativeTime);
 
@@ -785,7 +785,7 @@ app.post(routes.save, requireRole('operator'), requireSaveAccess, auditOperation
     return res.status(error.statusCode || 422).json({ message: error.message, code: error.code });
   }
   try {
-    processCode = normaliseProcessCode(processCode);
+    processCode = requireProcessCode(processCode);
   } catch (error) {
     return res.status(error.statusCode || 422).json({
       message: error.message,
@@ -815,8 +815,8 @@ app.post(routes.save, requireRole('operator'), requireSaveAccess, auditOperation
       structured_execution: structuredExecution,
       mailing,
       dependencies,
+      process_code: processCode,
     };
-    if (Object.hasOwn(req.body, 'process_code')) updatePayload.process_code = processCode;
     crontab.update(req.body._id, updatePayload, (err) => {
       if (err) return res.status(err.statusCode || 500).json({ message: err.message || 'Unable to save job', code: err.code });
       return res.end();

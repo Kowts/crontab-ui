@@ -939,6 +939,18 @@ function updateStructuredPreview() {
 }
 
 function saveTask(payload, mode) {
+  var processCodeInput = document.getElementById('job-process-code');
+  var processCode = typeof payload.process_code === 'string' ? payload.process_code.trim() : '';
+  if (!processCode) {
+    if (processCodeInput) {
+      processCodeInput.classList.add('is-invalid');
+      processCodeInput.focus();
+    }
+    errorMessageBox(tr('processCodeRequired'), '');
+    return;
+  }
+  if (processCodeInput) processCodeInput.classList.remove('is-invalid');
+  payload.process_code = processCode;
   if ((mode || $('#job-execution-mode').val()) === 'structured') {
     if (!payload.structured_execution) {
       if (runParametersClient() && !runParametersClient().checkEditor()) return;
@@ -1039,24 +1051,30 @@ function duplicateJob(_id) {
   var name = job.name ? job.name + ' (copy)' : '';
   var logging = (job.logging && job.logging !== 'false') ? job.logging : 'false';
   var mailing = job.mailing || {};
-
-  var payload = {
-    name: name,
-    process_code: null,
-    command: job.command,
-    schedule: job.schedule,
-    _id: -1,
-    logging: logging,
-    mailing: mailing,
-    dependencies: Array.isArray(job.dependencies) ? job.dependencies.map(function(dependency) {
-      return JSON.parse(JSON.stringify(dependency));
-    }) : []
-  };
-  if (job.execution_mode === 'structured') {
-    payload.execution_mode = 'structured';
-    payload.structured_execution = JSON.parse(JSON.stringify(job.structured_execution || {}));
+  newJob();
+  $('#job-name').val(name);
+  $('#job-process-code').val('');
+  $('#job-logging').prop('checked', logging);
+  $('#job-mail-profile').val(mailing.profileId || '');
+  $('#job-mail-policy').val(mailing.policy || 'onFailure');
+  fillAlertFields(mailing);
+  schedule = job.schedule;
+  job_command = job.command || '';
+  if (job.schedule.indexOf('@') !== 0) {
+    var components = job.schedule.split(' ');
+    $('#job-minute').val(components[0]);
+    $('#job-hour').val(components[1]);
+    $('#job-day').val(components[2]);
+    $('#job-month').val(components[3]);
+    $('#job-week').val(components[4]);
   }
-  saveTask(payload, job.execution_mode === 'structured' ? 'structured' : 'command');
+  $('#job-execution-mode').val(job.execution_mode === 'structured' ? 'structured' : 'command');
+  setJobExecutionMode(job.execution_mode === 'structured' ? 'structured' : 'command');
+  fillStructuredExecution(job.structured_execution || {});
+  renderJobDependencies(Array.isArray(job.dependencies) ? job.dependencies.map(function(dependency) {
+    return JSON.parse(JSON.stringify(dependency));
+  }) : []);
+  job_string();
 }
 
 function openMailProfileTest() {

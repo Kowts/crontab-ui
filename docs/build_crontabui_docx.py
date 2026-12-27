@@ -491,7 +491,7 @@ table(
         ["1.0", "26-12-2026", "Equipa de desenvolvimento", "Documentação inicial da arquitectura, funcionamento, operação e funcionalidades do Crontab UI."],
         ["1.1", "26-12-2026", "Equipa de desenvolvimento", "Ampliação da arquitectura, máquina de estados, contratos HTTP, dependências, deployment, recuperação, testes e anexos operacionais."],
         ["1.2", "26-12-2026", "Equipa de desenvolvimento", "Inclusão de diagramas técnicos de arquitectura, publicação, execução e propagação de dependências."],
-        ["1.3", "27-12-2026", "Equipa de desenvolvimento", "Adição do process_code opcional às tarefas, API, formulários, importação e exportação."],
+        ["1.3", "27-12-2026", "Equipa de desenvolvimento", "Adição do process_code obrigatório às tarefas criadas/editadas, API e formulários; compatibilidade na importação/restauro."],
         ["1.4", "27-12-2026", "Equipa de desenvolvimento", "Actualização das capturas da lista, formulário e painel de execução para mostrar o process_code."],
         ["1.5", "27-12-2026", "Equipa de desenvolvimento", "Reposicionamento dos códigos nas capturas e instruções reproduzíveis para regenerar a documentação."],
     ],
@@ -527,7 +527,7 @@ bullet("Dependências entre processos do Executor.")
 bullet("Perfis SMTP, alertas por tarefa e notificações por falha ou sucesso.")
 bullet("RBAC, propriedade das tarefas, sessões revogáveis e auditoria.")
 bullet("Backups, importação/exportação, restauro e migração SQLite.")
-bullet("Código externo opcional process_code para integração com a Automation Hub.")
+bullet("Código externo obrigatório process_code para integração com a Automation Hub na criação e edição.")
 
 heading("1.2 Fluxo operacional", 2)
 paragraph(
@@ -655,7 +655,7 @@ table(
     [
         ["_id", "Identificador UUID usado por scheduler, histórico e APIs."],
         ["name", "Nome operacional apresentado na interface."],
-        ["process_code", "Código externo opcional e único usado pela Automation Hub."],
+        ["process_code", "Código externo obrigatório e único usado pela Automation Hub na criação e edição."],
         ["command", "Comando legado; ausente em tarefas estruturadas."],
         ["execution_mode", "command ou structured."],
         ["structured_execution", "Ambiente, script, argumentos, diretório e timeout."],
@@ -777,7 +777,7 @@ paragraph(
     "Uma tarefa pode transportar process_code, por exemplo ETL-DSI-063, para que a Automation Hub identifique "
     "o mesmo processo entre plataformas. O campo coexiste com o ID interno _id e não o substitui."
 )
-bullet("Opcional para compatibilidade com tarefas existentes.")
+bullet("Obrigatório na criação e edição; importação/restauro mantém compatibilidade com dados antigos.")
 bullet("Normalizado removendo espaços nas extremidades.")
 bullet("Aceita 1–64 letras, dígitos, pontos, underscores, hífenes ou dois-pontos.")
 bullet("Único por comparação sem diferenciar maiúsculas e minúsculas.")

@@ -94,15 +94,15 @@ Always quote the `operationId` from the UI error when searching the audit.
 
 ## Automation process codes
 
-Tasks may optionally carry a `process_code`, such as `ETL-DSI-063`. The code is
-the cross-platform identifier used by Automation Hub integrations; it does not
-replace the task `_id` stored by Crontab UI.
+Tasks require a `process_code`, such as `ETL-DSI-063`, when creating or editing
+them. The code is the cross-platform identifier used by Automation Hub
+integrations; it does not replace the task `_id` stored by Crontab UI.
 
-Codes are optional for compatibility with existing tasks. When present, they must
-contain 1–64 letters, digits, dots, underscores, hyphens or colons and must be
-unique, case-insensitively, across tasks. Duplicates are rejected during save and
-import. Clearing the field removes the code without changing the task schedule,
-execution history or internal ID.
+Codes contain 1–64 letters, digits, dots, underscores, hyphens or colons and must
+be unique, case-insensitively, across tasks. Duplicates are rejected during save.
+Creation and editing reject a missing or empty code. Import and restore remain
+compatible with older records that do not contain the field, but re-saving or
+restored configuration with the UI requires assignment of a code.
 
 ## Process dependencies
 

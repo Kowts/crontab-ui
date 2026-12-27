@@ -22,6 +22,17 @@ function normaliseProcessCode(value) {
   return processCode;
 }
 
+function requireProcessCode(value) {
+  const processCode = normaliseProcessCode(value);
+  if (!processCode) {
+    throw Object.assign(new Error('process_code is required'), {
+      statusCode: 422,
+      code: 'PROCESS_CODE_REQUIRED',
+    });
+  }
+  return processCode;
+}
+
 function assertProcessCodeUnique(processCode, jobs, excludedJobId = null) {
   if (!processCode) return;
   const normalised = processCode.toLocaleLowerCase('en-US');
@@ -42,5 +53,6 @@ module.exports = {
   MAX_PROCESS_CODE_LENGTH,
   PROCESS_CODE_PATTERN,
   normaliseProcessCode,
+  requireProcessCode,
   assertProcessCodeUnique,
 };

@@ -9,7 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- Optional `process_code` on scheduled tasks, with server-side validation, uniqueness and API exposure. Internal task IDs remain unchanged and existing tasks without a code remain compatible.
+- Mandatory `process_code` on scheduled-task creation and editing, with server-side validation, uniqueness and API exposure. Internal task IDs remain unchanged; existing imports/restores keep compatibility when the code is omitted.
 - Process dependencies between Executor tasks, with success, error or any-result conditions, validity windows, start-after and pre-start check modes, propagated blocked state, email alerts and manual forced execution with a retained note.
 - Migration `0005_process_dependencies` for dependency metadata in execution history.
 - A task dependency editor, blocked/dependency badges, execution origin labels and configuration export sanitization.
