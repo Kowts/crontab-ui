@@ -38,17 +38,17 @@ The landing page answers the operational questions first: whether the scheduler 
 
 The Calendar menu shows a weekly forecast, not execution history. Paused tasks, configurations with unpublished changes or requiring publication review, and `@reboot` schedules are excluded. Because the database does not retain previous published task configurations, a changed or deleted task may still exist in the installed crontab even though it is absent from the calendar. The calendar warns if the calculation reaches its 20,000-occurrence limit. It uses the web service's local time zone; configure it consistently with the scheduler.
 
-![Dark theme task overview with filters, showing task ownership, publication state, and operation controls](docs/images/task-list-dark.png)
+![Dark theme task overview with filters, showing task ownership, publication state, process codes, and operation controls](docs/images/task-list-dark.png)
 
 ### Create a task
 
-![Dark theme new task dialog in Portuguese, with schedule presets, a human-readable cron expression, labelled cron fields, and the email notification policy](docs/images/new-task-dark.png)
+![Dark theme new task dialog in Portuguese, with the optional process code, schedule presets, labelled cron fields, and the email notification policy](docs/images/new-task-dark.png)
 
 ### Execution panel
 
 Every row has an execution panel that answers, for one task, when it last ran, how long it took, what it returned, when it last worked, how many failures have stacked up, and when it is next due. Recent executions are listed with their trigger, so a failure can be found without opening one log per task.
 
-![Dark theme execution panel in Portuguese, showing last run, outcome, last successful run, next scheduled run, consecutive failures, last alert sent, and the recent execution list](docs/images/execution-panel-dark.png)
+![Dark theme execution panel in Portuguese, showing the process code, last run, outcome, last successful run, next scheduled run, consecutive failures, last alert sent, and the recent execution list](docs/images/execution-panel-dark.png)
 
 ### Process dependencies
 
@@ -61,6 +61,13 @@ An unmet dependency creates a `blocked` execution, sends the configured task ema
 The bilingual technical and operational documentation is complemented by
 [`docs/Documentacao_Aplicacao_Web_CrontabUI.docx`](docs/Documentacao_Aplicacao_Web_CrontabUI.docx),
 covering architecture, task lifecycle, execution, dependencies, security and operations.
+
+To refresh the documentation screenshots with representative `process_code` values:
+
+```bash
+python docs/update_process_code_screenshots.py
+python docs/build_crontabui_docx.py
+```
 
 ## Operational flow
 

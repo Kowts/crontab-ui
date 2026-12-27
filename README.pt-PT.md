@@ -38,11 +38,11 @@ A página inicial responde primeiro às questões operacionais: se o agendador e
 
 O menu Calendário apresenta uma previsão semanal, não um histórico de execuções. São excluídas tarefas pausadas, configurações com alterações por publicar ou que exigem revisão de publicação e agendamentos `@reboot`. Como a base de dados não conserva versões anteriores das configurações publicadas, uma tarefa alterada ou eliminada pode continuar no crontab instalado apesar de estar ausente do calendário. O calendário avisa se o cálculo atingir o limite de 20 000 ocorrências. Usa o fuso horário local do serviço web, que deve ser configurado de forma consistente com o agendador.
 
-![Tema escuro com proprietário da tarefa, estado de publicação local e controlos operacionais](docs/images/task-list-dark.png)
+![Tema escuro com proprietário da tarefa, estado de publicação local, códigos dos processos e controlos operacionais](docs/images/task-list-dark.png)
 
 ### Criar uma tarefa
 
-![Diálogo em tema escuro para criar uma tarefa, com atalhos de agendamento, descrição legível da expressão cron, campos identificados e a política de notificação com o limiar de falhas e o intervalo entre alertas](docs/images/new-task-dark.png)
+![Diálogo em tema escuro para criar uma tarefa, com código opcional do processo, atalhos de agendamento, expressão cron legível e política de notificação](docs/images/new-task-dark.png)
 
 ### Painel de execução
 
@@ -60,7 +60,14 @@ A documentação técnica e operacional em português é complementada por
 [`docs/Documentacao_Aplicacao_Web_CrontabUI.docx`](docs/Documentacao_Aplicacao_Web_CrontabUI.docx),
 com arquitectura, ciclo das tarefas, execução, dependências, segurança e operação.
 
-![Painel de execução em tema escuro, com a última execução, o resultado, a última execução com sucesso, a próxima execução agendada, as falhas consecutivas, o último alerta enviado e a lista de execuções recentes](docs/images/execution-panel-dark.png)
+Para actualizar as capturas da documentação com valores representativos de `process_code`:
+
+```bash
+python docs/update_process_code_screenshots.py
+python docs/build_crontabui_docx.py
+```
+
+![Painel de execução em tema escuro, com código do processo, última execução, resultado, última execução com sucesso, próxima execução agendada, falhas consecutivas, último alerta e execuções recentes](docs/images/execution-panel-dark.png)
 
 ## Fluxo operacional
 

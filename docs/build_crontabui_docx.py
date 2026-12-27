@@ -469,7 +469,7 @@ table(
         ["Código do projecto", "Kowts/crontab-ui"],
         ["Área", "Operações, Manutenção e Automação"],
         ["Versão do projecto", "0.8.0 / dependências na próxima versão"],
-        ["Versão da documentação", "1.3"],
+        ["Versão da documentação", "1.5"],
         ["Data", "26 de Dezembro de 2026"],
         ["Classificação", "Uso Interno"],
     ],
@@ -492,6 +492,8 @@ table(
         ["1.1", "26-12-2026", "Equipa de desenvolvimento", "Ampliação da arquitectura, máquina de estados, contratos HTTP, dependências, deployment, recuperação, testes e anexos operacionais."],
         ["1.2", "26-12-2026", "Equipa de desenvolvimento", "Inclusão de diagramas técnicos de arquitectura, publicação, execução e propagação de dependências."],
         ["1.3", "27-12-2026", "Equipa de desenvolvimento", "Adição do process_code opcional às tarefas, API, formulários, importação e exportação."],
+        ["1.4", "27-12-2026", "Equipa de desenvolvimento", "Actualização das capturas da lista, formulário e painel de execução para mostrar o process_code."],
+        ["1.5", "27-12-2026", "Equipa de desenvolvimento", "Reposicionamento dos códigos nas capturas e instruções reproduzíveis para regenerar a documentação."],
     ],
 )
 heading("Objectivo e âmbito", 2)
@@ -605,8 +607,8 @@ paragraph(
     "Permite criar, editar, duplicar, activar, desactivar, executar e remover tarefas. O estado de publicação distingue "
     "alterações locais da configuração publicada no crontab."
 )
-add_picture("task-list-dark.png", "Figura 1 — Lista de tarefas e estados operacionais.")
-add_picture("new-task-dark.png", "Figura 1A — Formulário de criação e configuração de uma tarefa.")
+add_picture("task-list-dark.png", "Figura 1 — Lista de tarefas, códigos dos processos e estados operacionais.")
+add_picture("new-task-dark.png", "Figura 1A — Formulário de criação com código opcional do processo.")
 heading("3.3 Calendário", 2)
 paragraph(
     "Mostra uma previsão semanal das tarefas activas e publicadas. O calendário usa o fuso horário local do servidor "
@@ -617,7 +619,7 @@ paragraph(
     "O painel de execução mostra última execução, última execução com sucesso, duração, código de saída, falhas "
     "consecutivas, próximo horário e histórico recente."
 )
-add_picture("execution-panel-dark.png", "Figura 2 — Painel de execução de uma tarefa.")
+add_picture("execution-panel-dark.png", "Figura 2 — Painel de execução com código do processo e histórico.")
 heading("3.5 Ambiente e utilizadores", 2)
 bullet("Ambientes de execução definem runtime, destino, executável e directório.")
 bullet("Utilizadores SQLite têm papéis viewer, executor, operator ou admin.")
