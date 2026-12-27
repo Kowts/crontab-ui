@@ -17,6 +17,7 @@ This fork extends the original visual crontab management interface with producti
 - A weekly calendar of expected runs for visible, active tasks whose current configuration is published, grouped by task and day in the server time zone.
 - A dedicated “Scheduled without a run today” view that distinguishes overdue tasks from schedules still due later, while excluding manual runs and `@reboot` tasks.
 - Typed parameters for manual runs of structured tasks, with server-side validation, argument previews, and recorded values in execution history.
+- Optional `process_code` on tasks for cross-platform automation-hub identification, without replacing the internal task ID.
 - Strict validation for task payloads, cron expressions, environment variables, imports, and recovery requests.
 - Server-only SMTP profiles: task records store only a `profileId` and delivery policy, never mail credentials.
 - Per-task failure alerting after N consecutive failures, with a cooldown and a clear-on-success reset, so one bad afternoon does not become a hundred emails and a transient failure does not become an alert.

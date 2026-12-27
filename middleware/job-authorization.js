@@ -29,7 +29,7 @@ function canAccessJob(req, job, action) {
 function requireJobAccess(action) {
   return (req, res, next) => {
     if (!req.app.locals.authEnabled) return next();
-    const jobId = req.body?._id || req.query?.id;
+    const jobId = req.params?.id || req.body?._id || req.query?.id;
     // Without an identifier there is nothing to authorize against. Answering here keeps a
     // malformed request from reaching the datastore as a lookup for an empty key.
     if (typeof jobId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(jobId)) {

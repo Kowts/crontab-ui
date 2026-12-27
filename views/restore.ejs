@@ -33,11 +33,12 @@
     <% if (jobs.length) { %>
     <div class="table-responsive backup-table-scroll" role="region" aria-labelledby="backup-tasks-heading" tabindex="0">
       <table class="table align-middle mb-0 backup-table">
-        <thead><tr><th scope="col"><%= t('name') %></th><th scope="col"><%= t('executionMode') %></th><th scope="col"><%= t('schedule') %></th><th scope="col"><%= t('status') %></th><th scope="col"><%= t('lastModified') %></th></tr></thead>
+        <thead><tr><th scope="col"><%= t('name') %></th><th scope="col"><%= t('processCode') %></th><th scope="col"><%= t('executionMode') %></th><th scope="col"><%= t('schedule') %></th><th scope="col"><%= t('status') %></th><th scope="col"><%= t('lastModified') %></th></tr></thead>
         <tbody>
         <% jobs.forEach(function(job) { const structured = job.execution_mode === 'structured'; const modified = new Date(job.timestamp); %>
           <tr>
             <th scope="row"><strong class="backup-task-name"><%= job.name || job._id %></strong><small class="backup-task-id"><%= job._id %></small></th>
+            <td><code class="backup-process-code"><%= job.process_code || '—' %></code></td>
             <td><span class="backup-mode"><i class="bi <%= structured ? 'bi-diagram-3' : 'bi-terminal' %> me-1" aria-hidden="true"></i><%= t(structured ? 'modeStructured' : 'modeCommand') %></span>
               <details class="backup-execution"><summary><%= t('detail') %></summary>
                 <% if (structured) { %>

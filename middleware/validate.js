@@ -3,7 +3,7 @@
 const { parseEnvironment } = require('../config/environment');
 
 function validateIdParam(req, res, next) {
-  const id = req.query.id || req.body._id;
+  const id = req.params?.id || req.query?.id || req.body?._id;
   if (id) {
     if (/[^a-zA-Z0-9_-]/.test(id)) {
       return res.status(400).json({ message: 'Invalid id parameter' });

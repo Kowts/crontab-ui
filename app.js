@@ -49,6 +49,7 @@ const {
   validateEnvironmentFilters,
 } = require('./config/execution-environments');
 const { normaliseDependencies } = require('./config/dependencies');
+const { normaliseProcessCode } = require('./config/process-code');
 
 dayjs.extend(relativeTime);
 
@@ -372,6 +373,7 @@ function operationsDashboard(docs, isAdmin) {
   const now = new Date();
   const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const jobNames = new Map(docs.map((job) => [job._id, job.name || job._id]));
+  const jobProcessCodes = new Map(docs.map((job) => [job._id, job.process_code || null]));
   const failureCounts = crontab.countConsecutiveFailuresByJob(docs.map((job) => job._id));
   const scheduledExecutionsToday = crontab.listLatestScheduledExecutionsAfter(
     docs.map((job) => job._id), dayStart,
@@ -428,6 +430,7 @@ function operationsDashboard(docs, isAdmin) {
       ...executionDashboard,
       recent: executionDashboard.recent.map((execution) => ({
         jobId: execution.jobId,
+        processCode: jobProcessCodes.get(execution.jobId) || null,
         jobName: jobNames.get(execution.jobId) || execution.jobId,
         trigger: execution.trigger,
         status: execution.status,
@@ -704,11 +707,13 @@ app.post(routes.save, requireRole('operator'), requireSaveAccess, auditOperation
   jobId: typeof req.body._id === 'string' ? req.body._id : null,
   commandSha256: commandFingerprint(req.body.command),
   executionMode: req.body.execution_mode === 'structured' ? 'structured' : 'command',
+  processCode: typeof req.body.process_code === 'string' ? req.body.process_code.trim() || null : null,
 })), (req, res) => {
   const { name, command, schedule } = req.body;
   const executionMode = req.body.execution_mode === undefined ? 'command' : req.body.execution_mode;
   let mailing = req.body.mailing === undefined ? {} : req.body.mailing;
   let dependencies = req.body.dependencies === undefined ? [] : req.body.dependencies;
+  let processCode = req.body.process_code === undefined ? null : req.body.process_code;
   let structuredExecution = null;
   if (typeof mailing === 'string') {
     try {
@@ -769,6 +774,15 @@ app.post(routes.save, requireRole('operator'), requireSaveAccess, auditOperation
     return res.status(error.statusCode || 422).json({ message: error.message, code: error.code });
   }
   try {
+    processCode = normaliseProcessCode(processCode);
+  } catch (error) {
+    return res.status(error.statusCode || 422).json({
+      message: error.message,
+      code: error.code,
+      ...(error.jobId && { jobId: error.jobId }),
+    });
+  }
+  try {
     if (schedule !== '@reboot') require('cron-parser').CronExpressionParser.parse(schedule);
     if (mailing.profileId) {
       getProfile(mailing.profileId);
@@ -781,16 +795,18 @@ app.post(routes.save, requireRole('operator'), requireSaveAccess, auditOperation
     crontab.create_new(name, executionMode === 'command' ? command : undefined, schedule, req.body.logging, mailing, { owner, createdBy: owner }, (err) => {
       if (err) return res.status(err.statusCode || 500).json({ message: err.message || 'Unable to save job', code: err.code });
       return res.end();
-    }, structuredExecution, dependencies);
+    }, structuredExecution, dependencies, processCode);
   } else {
-    crontab.update(req.body._id, {
+    const updatePayload = {
       ...req.body,
       command: executionMode === 'command' ? command : undefined,
       execution_mode: executionMode,
       structured_execution: structuredExecution,
       mailing,
       dependencies,
-    }, (err) => {
+    };
+    if (Object.hasOwn(req.body, 'process_code')) updatePayload.process_code = processCode;
+    crontab.update(req.body._id, updatePayload, (err) => {
       if (err) return res.status(err.statusCode || 500).json({ message: err.message || 'Unable to save job', code: err.code });
       return res.end();
     });
@@ -1117,13 +1133,50 @@ app.post(`${routes.execution_environments}/:id/validate`, requireRole('admin'), 
   return probeExecutionEnvironment(environment, recordValidation);
 });
 
+app.get(routes.tasks, requireRole('viewer'), (req, res) => {
+  visibleJobs(req, (jobs) => {
+    const items = jobs.map((job) => ({
+      id: job._id,
+      process_code: job.process_code || null,
+      name: job.name || null,
+      schedule: job.schedule,
+      stopped: Boolean(job.stopped),
+      execution_mode: job.execution_mode || 'command',
+      saved: job.saved === true && !job.needsPublishReview,
+      owner: job.owner || null,
+      last_run: job.lastRun || null,
+    }));
+    return res.json({ items, total: items.length });
+  });
+});
+
+app.get(`${routes.tasks}/:id`, requireRole('viewer'), validateIdParam, requireJobAccess('read'), (req, res) => {
+  return crontab.get_crontab(req.jobId, (error, job) => {
+    if (error) return res.status(500).json({ message: 'Unable to read the task' });
+    if (!job) return res.status(404).json({ message: 'Job not found' });
+    return res.json({
+      id: job._id,
+      process_code: job.process_code || null,
+      name: job.name || null,
+      schedule: job.schedule,
+      stopped: Boolean(job.stopped),
+      execution_mode: job.execution_mode || 'command',
+      structured_execution: job.structured_execution || null,
+      dependencies: job.dependencies || [],
+      owner: job.owner || null,
+      created_by: job.createdBy || null,
+      saved: job.saved === true && !job.needsPublishReview,
+    });
+  });
+});
+
 app.get(`${routes.execution_environments}/:id/tasks`, requireRole('viewer'), (req, res) => {
   if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(400).json({ message: 'Invalid environment id' });
   if (!crontab.getExecutionEnvironment(req.params.id)) return res.status(404).json({ message: 'Execution environment not found' });
   return crontab.crontabs((jobs) => res.json(jobs
     .filter((job) => job.execution_mode === 'structured'
       && job.structured_execution?.environment_id === req.params.id && canAccessJob(req, job, 'read'))
-    .map(({ _id, name, schedule, stopped }) => ({ id: _id, name, schedule, stopped }))));
+    .map(({ _id, process_code, name, schedule, stopped }) => ({ id: _id, process_code: process_code || null, name, schedule, stopped }))));
 });
 
 app.get(`${routes.execution_environments}/:id/validations`, requireRole('admin'), (req, res) => {

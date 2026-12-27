@@ -31,6 +31,7 @@ const { resolveRunParameters, validateRunParameterDefinitions } = require('./con
 const { validateEnvironmentPayload: validateExecutionEnvironmentPayload } = require('./config/execution-environments');
 const { persistSchedule } = require('./lib/schedule-store');
 const { createLogThrottle } = require('./lib/log-throttle');
+const { normaliseProcessCode, assertProcessCodeUnique } = require('./config/process-code');
 const {
   normaliseDependencies,
   validateDependencyGraph,
@@ -109,9 +110,10 @@ db.loadDatabase((err) => {
 fs.mkdirSync(logFolder, { recursive: true, mode: 0o700 });
 fs.mkdirSync(cronPath, { recursive: true, mode: 0o700 });
 
-function buildCrontab(name, command, schedule, stopped, logging, mailing, ownership = {}, execution = null, dependencies = []) {
+function buildCrontab(name, command, schedule, stopped, logging, mailing, ownership = {}, execution = null, dependencies = [], processCode = undefined) {
   return {
     name,
+    ...(processCode !== undefined && { process_code: processCode }),
     command,
     execution_mode: execution?.mode === 'structured' ? 'structured' : undefined,
     structured_execution: execution?.mode === 'structured' ? execution.definition : undefined,
@@ -224,11 +226,14 @@ exports.deleteExecutionEnvironment = (id, revision) => db.deleteExecutionEnviron
 exports.addEnvironmentValidation = (id, validation) => db.addEnvironmentValidation(id, validation);
 exports.listEnvironmentValidations = (id, limit) => db.listEnvironmentValidations(id, limit);
 
-exports.create_new = (name, command, schedule, logging, mailing, ownership = {}, callback = () => {}, structuredExecution = null, dependencies = []) => {
+exports.create_new = (name, command, schedule, logging, mailing, ownership = {}, callback = () => {}, structuredExecution = null, dependencies = [], processCode = null) => {
   try {
     const execution = structuredExecution ? { mode: 'structured', definition: structuredExecution } : null;
     const normalisedDependencies = normaliseDependencies(dependencies);
-    const tab = buildCrontab(name, command, schedule, false, logging, mailing, ownership, execution, normalisedDependencies);
+    const normalisedProcessCode = normaliseProcessCode(processCode);
+    assertProcessCodeUnique(normalisedProcessCode, db.getAllData());
+    const tab = buildCrontab(name, command, schedule, false, logging, mailing, ownership, execution, normalisedDependencies,
+      normalisedProcessCode || undefined);
     tab._id = crypto.randomUUID();
     tab.created = Date.now();
     tab.saved = false;
@@ -252,8 +257,13 @@ exports.update = (_id, data, callback = () => {}) => {
       : null;
     const normalisedDependencies = normaliseDependencies(data.dependencies);
     const existing = db.getAllData();
+    const existingJob = existing.find((job) => job._id === _id);
+    const normalisedProcessCode = Object.hasOwn(data, 'process_code')
+      ? normaliseProcessCode(data.process_code)
+      : normaliseProcessCode(existingJob?.process_code);
+    assertProcessCodeUnique(normalisedProcessCode, existing, _id);
     validateDependencyGraph(_id, normalisedDependencies, existing.map((job) => job._id === _id ? { ...job, dependencies: normalisedDependencies } : job));
-    const tab = buildCrontab(data.name, data.command, data.schedule, null, data.logging, data.mailing, {}, execution, normalisedDependencies);
+    const tab = buildCrontab(data.name, data.command, data.schedule, null, data.logging, data.mailing, {}, execution, normalisedDependencies, normalisedProcessCode);
     tab.saved = false;
     db.update({ _id }, { $set: tab }, callback);
   } catch (error) {
@@ -1057,6 +1067,7 @@ function scheduledDayState(job, now = new Date()) {
 // cron calculation per task. Output paths are never included: the history is a health summary.
 exports.getExecutionPanel = (job) => ({
   jobId: job._id,
+  processCode: job.process_code || null,
   name: job.name || job._id,
   schedule: job.schedule,
   stopped: Boolean(job.stopped),
@@ -1457,7 +1468,7 @@ function validateImportedJob(document, { preserveMetadata = false, environmentId
 
   const accepted = new Set([
     '_id', 'name', 'command', 'schedule', 'stopped', 'logging', 'mailing', 'timestamp', 'created', 'saved',
-    'hook', 'owner', 'createdBy', 'needsPublishReview', 'execution_mode', 'structured_execution', 'dependencies',
+    'hook', 'owner', 'createdBy', 'needsPublishReview', 'execution_mode', 'structured_execution', 'dependencies', 'process_code',
   ]);
   for (const key of Object.keys(document)) {
     if (!accepted.has(key)) throw new Error(`Unsupported imported field: ${key}`);
@@ -1465,6 +1476,12 @@ function validateImportedJob(document, { preserveMetadata = false, environmentId
 
   if (typeof document.name !== 'string' || document.name.length > 128 || /[\r\n]/.test(document.name)) {
     throw new Error('Imported job has an invalid name');
+  }
+  let normalisedProcessCode;
+  try {
+    normalisedProcessCode = normaliseProcessCode(document.process_code);
+  } catch (error) {
+    throw new Error(`Imported job has invalid process_code: ${error.message}`);
   }
   const executionMode = document.execution_mode || 'command';
   let structuredExecution;
@@ -1516,6 +1533,7 @@ function validateImportedJob(document, { preserveMetadata = false, environmentId
 
   const normalised = {
     name: document.name,
+    ...(normalisedProcessCode ? { process_code: normalisedProcessCode } : {}),
     ...(executionMode === 'command' ? { command: document.command } : {
       execution_mode: 'structured',
       structured_execution: structuredExecution,
@@ -1680,7 +1698,10 @@ exports.normalise_database = (temporaryFile, callback, options = {}) => {
         const job = validateImportedJob(document, { ...options, environmentIds, environmentTargets });
         return options.preserveMetadata ? job : { ...job, _id: crypto.randomUUID() };
       });
-      for (const job of jobs) validateDependencyGraph(job._id, job.dependencies || [], jobs);
+      for (const job of jobs) {
+        validateDependencyGraph(job._id, job.dependencies || [], jobs);
+        assertProcessCodeUnique(job.process_code, jobs, job._id);
+      }
       createDatabaseFile(normalisedFile, jobs, catalog, userRecords);
       fs.rmSync(temporaryFile, { force: true });
       fs.renameSync(normalisedFile, temporaryFile);
@@ -1750,6 +1771,7 @@ function buildImportPlan(importedJobs, existingJobs, mode, importedCatalog = { t
   if (!['merge', 'replace'].includes(mode)) throw new Error('Invalid import mode');
 
   if (mode === 'replace') {
+    for (const job of importedJobs) assertProcessCodeUnique(job.process_code, importedJobs, job._id);
     return {
       jobs: importedJobs,
       catalog: importedCatalog,
@@ -1792,8 +1814,10 @@ function buildImportPlan(importedJobs, existingJobs, mode, importedCatalog = { t
     }
   }
 
+  const mergedJobs = existingJobs.concat(additions);
+  for (const job of mergedJobs) assertProcessCodeUnique(job.process_code, mergedJobs, job._id);
   return {
-    jobs: existingJobs.concat(additions),
+    jobs: mergedJobs,
     catalog,
     summary: {
       mode,

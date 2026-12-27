@@ -775,6 +775,7 @@ function editJob(_id) {
     document.getElementById('job-title').textContent = tr('edit') + ' ' + tr('tasks').toLowerCase().replace(/s$/, '');
     getModal('job').show();
     $('#job-name').val(job.name);
+    $('#job-process-code').val(job.process_code || '');
     $('#job-command').val(job.command || '');
     if (job.schedule.indexOf('@') !== 0) {
       var components = job.schedule.split(' ');
@@ -806,7 +807,7 @@ function editJob(_id) {
     var name = $('#job-name').val();
     var mailing = mailingFromForm();
     var logging = $('#job-logging').prop('checked');
-    saveTask({ name: name, command: collapsedCommand(), schedule: schedule, _id: _id, logging: logging, mailing: mailing, dependencies: readJobDependencies() });
+    saveTask({ name: name, process_code: $('#job-process-code').val().trim() || null, command: collapsedCommand(), schedule: schedule, _id: _id, logging: logging, mailing: mailing, dependencies: readJobDependencies() });
   });
 }
 
@@ -1007,6 +1008,7 @@ function newJob() {
   document.getElementById('job-title').textContent = tr('newTask');
   getModal('job').show();
   $('#job-name').val('');
+  $('#job-process-code').val('');
   $('#job-command').val('');
   $('#job-logging').prop('checked', false);
   $('#job-mail-profile').val('');
@@ -1023,7 +1025,7 @@ function newJob() {
     var name = $('#job-name').val();
     var mailing = mailingFromForm();
     var logging = $('#job-logging').prop('checked');
-    saveTask({name: name, command: collapsedCommand(), schedule: schedule, _id: -1, logging: logging, mailing: mailing, dependencies: readJobDependencies()});
+    saveTask({name: name, process_code: $('#job-process-code').val().trim() || null, command: collapsedCommand(), schedule: schedule, _id: -1, logging: logging, mailing: mailing, dependencies: readJobDependencies()});
   });
 }
 
@@ -1040,6 +1042,7 @@ function duplicateJob(_id) {
 
   var payload = {
     name: name,
+    process_code: null,
     command: job.command,
     schedule: job.schedule,
     _id: -1,

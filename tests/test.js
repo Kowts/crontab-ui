@@ -889,7 +889,7 @@ describe('Execution environment API', () => {
     expect(structuredJob).toMatchObject({ execution_mode: 'structured', structured_execution: taskPayload.structured_execution });
     expect(structuredJob.command).toBeUndefined();
     expect((await request(app).get(`/api/execution-environments/${id}/tasks`).expect(200)).body)
-      .toContainEqual({ id: structuredJob._id, name: taskPayload.name, schedule: taskPayload.schedule, stopped: false });
+      .toContainEqual({ id: structuredJob._id, process_code: null, name: taskPayload.name, schedule: taskPayload.schedule, stopped: false });
     await request(app).post('/runjob').send({ _id: structuredJob._id }).expect(503);
     const scheduledError = await new Promise((resolve) => crontab.runjob(structuredJob._id, (_error, _result) => resolve(_error)));
     expect(scheduledError).toMatchObject({ statusCode: 503, code: 'EXECUTOR_UNAVAILABLE' });

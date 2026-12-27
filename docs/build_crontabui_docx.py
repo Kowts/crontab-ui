@@ -469,7 +469,7 @@ table(
         ["Código do projecto", "Kowts/crontab-ui"],
         ["Área", "Operações, Manutenção e Automação"],
         ["Versão do projecto", "0.8.0 / dependências na próxima versão"],
-        ["Versão da documentação", "1.2"],
+        ["Versão da documentação", "1.3"],
         ["Data", "26 de Dezembro de 2026"],
         ["Classificação", "Uso Interno"],
     ],
@@ -491,6 +491,7 @@ table(
         ["1.0", "26-12-2026", "Equipa de desenvolvimento", "Documentação inicial da arquitectura, funcionamento, operação e funcionalidades do Crontab UI."],
         ["1.1", "26-12-2026", "Equipa de desenvolvimento", "Ampliação da arquitectura, máquina de estados, contratos HTTP, dependências, deployment, recuperação, testes e anexos operacionais."],
         ["1.2", "26-12-2026", "Equipa de desenvolvimento", "Inclusão de diagramas técnicos de arquitectura, publicação, execução e propagação de dependências."],
+        ["1.3", "27-12-2026", "Equipa de desenvolvimento", "Adição do process_code opcional às tarefas, API, formulários, importação e exportação."],
     ],
 )
 heading("Objectivo e âmbito", 2)
@@ -524,6 +525,7 @@ bullet("Dependências entre processos do Executor.")
 bullet("Perfis SMTP, alertas por tarefa e notificações por falha ou sucesso.")
 bullet("RBAC, propriedade das tarefas, sessões revogáveis e auditoria.")
 bullet("Backups, importação/exportação, restauro e migração SQLite.")
+bullet("Código externo opcional process_code para integração com a Automation Hub.")
 
 heading("1.2 Fluxo operacional", 2)
 paragraph(
@@ -651,6 +653,7 @@ table(
     [
         ["_id", "Identificador UUID usado por scheduler, histórico e APIs."],
         ["name", "Nome operacional apresentado na interface."],
+        ["process_code", "Código externo opcional e único usado pela Automation Hub."],
         ["command", "Comando legado; ausente em tarefas estruturadas."],
         ["execution_mode", "command ou structured."],
         ["structured_execution", "Ambiente, script, argumentos, diretório e timeout."],
@@ -766,6 +769,18 @@ callout(
     "A cadeia seguinte também fica bloqueada até haver um novo resultado elegível ou uma execução forçada.",
 )
 add_picture("flows/04_dep_dependencias.png", "Figura 7 — Encadeamento, bloqueio e propagação de dependências.", 16.5)
+
+heading("6.6 Código externo process_code", 2)
+paragraph(
+    "Uma tarefa pode transportar process_code, por exemplo ETL-DSI-063, para que a Automation Hub identifique "
+    "o mesmo processo entre plataformas. O campo coexiste com o ID interno _id e não o substitui."
+)
+bullet("Opcional para compatibilidade com tarefas existentes.")
+bullet("Normalizado removendo espaços nas extremidades.")
+bullet("Aceita 1–64 letras, dígitos, pontos, underscores, hífenes ou dois-pontos.")
+bullet("Único por comparação sem diferenciar maiúsculas e minúsculas.")
+bullet("Duplicados são recusados ao guardar e ao importar.")
+bullet("Limpar o campo remove o código sem alterar o agendamento ou o ID interno.")
 
 heading("7. Histórico e saída")
 paragraph(
@@ -1058,6 +1073,8 @@ table(
     ["Grupo", "Método", "Rota", "Autorização"],
     [
         ["Tarefas", "GET", "/tasks", "viewer"],
+        ["Tarefas API", "GET", "/api/tasks", "viewer"],
+        ["Tarefas API", "GET", "/api/tasks/:id", "viewer + read"],
         ["Tarefas", "POST", "/save", "operator/admin + write"],
         ["Tarefas", "POST", "/runjob", "executor/admin + execute"],
         ["Tarefas", "POST", "/stop, /start", "operator/admin + write"],
@@ -1120,6 +1137,9 @@ table(
         ["CA-13", "Exportação", "Nenhum campo dependencies é escrito no export."],
         ["CA-14", "RBAC", "Middleware bloqueia operação não autorizada."],
         ["CA-15", "Restauro", "Tarefas restauradas exigem revisão antes da publicação."],
+        ["CA-16", "process_code válido", "Campo é guardado e devolvido pela API sem alterar o _id."],
+        ["CA-17", "process_code duplicado", "Guardar/importar recusam o código com conflito."],
+        ["CA-18", "process_code omitido", "Tarefa antiga continua válida e o campo fica null na API."],
     ],
 )
 
@@ -1128,6 +1148,7 @@ table(
     ["Termo", "Definição"],
     [
         ["Tarefa", "Configuração cron ou execução local gerida pelo Crontab UI."],
+        ["process_code", "Identificador externo opcional e único atribuído à tarefa pela Automation Hub."],
         ["Runner", "Processo que resolve e executa uma tarefa agendada."],
         ["Operation ID", "UUID correlacionado na execução, histórico e auditoria."],
         ["Trigger", "Origem da execução: manual, scheduled ou dependency."],
