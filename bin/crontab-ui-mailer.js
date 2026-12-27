@@ -13,6 +13,9 @@ const outcome = ['succeeded', 'failed', 'blocked'].includes(process.argv[4]) ? p
 const durationMs = /^\d+$/.test(process.argv[5] || '') ? Number(process.argv[5]) : null;
 const exitCode = /^-?\d+$/.test(process.argv[6] || '') ? process.argv[6] : 'unavailable';
 const dependencyReason = process.argv[7] ? process.argv[7].slice(0, 2000) : '';
+const argProcessCode = outcome === 'blocked'
+  ? (process.argv[8] || '').trim().slice(0, 64)
+  : (process.argv[7] || '').trim().slice(0, 64);
 const configuredAttachmentLimit = Number(process.env.MAIL_MAX_ATTACHMENT_BYTES || 512 * 1024);
 const maxAttachmentBytes = Number.isSafeInteger(configuredAttachmentLimit)
   && configuredAttachmentLimit > 0 && configuredAttachmentLimit <= 10 * 1024 * 1024
@@ -67,7 +70,7 @@ function collectOutputAttachments(folder, id, limit) {
 }
 
 function fail(error) {
-  crontab.audit({ operationId, type: 'mail', jobId, status: 'failed', error: error.message });
+  crontab.audit({ operationId, type: 'mail', jobId, processCode: argProcessCode || null, status: 'failed', error: error.message });
   console.error(`Mail delivery failed: ${error.message}`);
   process.exitCode = 1;
 }
@@ -79,6 +82,12 @@ function sendNotification() {
       if (!job?.mailing?.profileId) throw new Error('Job has no mail profile');
       const profile = getProfile(job.mailing.profileId);
       const safeName = String(job.name || jobId).replace(/[\r\n]/g, ' ').slice(0, 128);
+      const processCode = typeof job.process_code === 'string' && job.process_code.trim()
+        ? job.process_code.trim()
+        : argProcessCode;
+      const processIdentity = processCode
+        ? `[${processCode}] ${safeName}`
+        : safeName;
       const transporter = nodemailer.createTransport(profile.transporter, {
         disableFileAccess: true,
         disableUrlAccess: true,
@@ -96,8 +105,8 @@ function sendNotification() {
       transporter.sendMail({
         from: profile.from,
         to: profile.to,
-        subject: `Crontab UI job ${safeName} ${outcome} (${formatDuration(durationMs)}, exit ${exitCode})`,
-        text: `Execution result: ${outcome}\nDuration: ${formatDuration(durationMs)}\nExit code: ${exitCode}\n\n${reasonMessage}${outputMessage}`,
+        subject: `Crontab UI job ${processIdentity} ${outcome} (${formatDuration(durationMs)}, exit ${exitCode})`,
+        text: `Process code: ${processCode || 'not assigned'}\nTask: ${safeName}\nExecution result: ${outcome}\nDuration: ${formatDuration(durationMs)}\nExit code: ${exitCode}\n\n${reasonMessage}${outputMessage}`,
         attachments: output.attachments,
       }, (error, info) => {
         if (error) return fail(error);
@@ -105,6 +114,7 @@ function sendNotification() {
           operationId,
           type: 'mail',
           jobId,
+          processCode: processCode || argProcessCode || null,
           status: 'completed',
           response: String(info.response || '').slice(0, 256),
           degradedAttachments: output.notices.length > 0,

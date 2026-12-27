@@ -125,6 +125,22 @@ describe('process_code', () => {
     expect(updated.process_code).toBeNull();
   });
 
+  it('snapshots process_code in execution history', async () => {
+    const job = await createJob('process-code-history', 'ETL-DSI-066');
+    const started = await new Promise((resolve, reject) => {
+      crontab.startManualRun(job._id, { actor: 'process-code-test' }, (error, run) => (
+        error ? reject(error) : resolve(run)
+      ));
+    });
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const run = crontab.getManualRun(started.operationId);
+      if (run && run.status !== 'running') break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    const history = crontab.getExecutionPanel(job).history;
+    expect(history[0]).toMatchObject({ processCode: 'ETL-DSI-066' });
+  });
+
   it('exports and imports process_code while keeping legacy jobs without it valid', () => {
     const withCode = {
       _id: 'job-code-export',

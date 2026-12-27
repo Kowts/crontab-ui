@@ -383,7 +383,12 @@ function operationsDashboard(docs, isAdmin) {
   );
   const upcoming = docs
     .filter((job) => !job.stopped)
-    .map((job) => ({ id: job._id, name: job.name || job._id, nextRun: crontab.getNextScheduledRun(job) }))
+    .map((job) => ({
+      id: job._id,
+      name: job.name || job._id,
+      processCode: job.process_code || null,
+      nextRun: crontab.getNextScheduledRun(job),
+    }))
     .filter((job) => job.nextRun)
     .sort((left, right) => left.nextRun.localeCompare(right.nextRun))
     .slice(0, 5);
@@ -391,6 +396,7 @@ function operationsDashboard(docs, isAdmin) {
     .map((job) => ({
       id: job._id,
       name: job.name || job._id,
+      processCode: job.process_code || null,
       stopped: job.stopped,
       lastRun: job.lastRun ? {
         status: job.lastRun.status,
@@ -411,7 +417,12 @@ function operationsDashboard(docs, isAdmin) {
     .filter((job) => !scheduledExecutionsToday[job._id])
     .map((job) => {
       const schedule = crontab.getScheduledDayState(job, now);
-      return schedule ? { id: job._id, name: job.name || job._id, ...schedule } : null;
+      return schedule ? {
+        id: job._id,
+        name: job.name || job._id,
+        processCode: job.process_code || null,
+        ...schedule,
+      } : null;
     })
     .filter(Boolean)
     .sort((left, right) => Number(right.overdue) - Number(left.overdue)
@@ -430,7 +441,7 @@ function operationsDashboard(docs, isAdmin) {
       ...executionDashboard,
       recent: executionDashboard.recent.map((execution) => ({
         jobId: execution.jobId,
-        processCode: jobProcessCodes.get(execution.jobId) || null,
+        processCode: execution.processCode || jobProcessCodes.get(execution.jobId) || null,
         jobName: jobNames.get(execution.jobId) || execution.jobId,
         trigger: execution.trigger,
         status: execution.status,
@@ -1498,7 +1509,7 @@ app.get(routes.audit, requireRole('admin'), (req, res) => {
   const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 100, 1), 500);
   const filters = {
     jobId: text('jobId'), type: text('type'), status: text('status'), trigger: text('trigger'),
-    operationId: text('operationId'), from: text('from'), to: text('to'),
+    operationId: text('operationId'), processCode: text('processCode'), from: text('from'), to: text('to'),
   };
   return res.json({ records: crontab.searchAudit(filters, limit) });
 });

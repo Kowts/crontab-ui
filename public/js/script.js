@@ -1112,6 +1112,7 @@ function renderExecutions(panel) {
   var summary = document.getElementById('executions-summary');
   summary.textContent = '';
   var rows = [
+    [tr('processCode'), panel.processCode || tr('none')],
     [tr('lastRun'), panel.lastRun ? new Date(panel.lastRun.completedAt).toLocaleString() : tr('never')],
     [tr('lastRunResult'), panel.lastRun ? executionStatusLabel(panel.lastRun) : tr('never')],
     [tr('lastSuccess'), panel.lastSuccess ? new Date(panel.lastSuccess.completedAt).toLocaleString() : tr('never')],
@@ -1137,6 +1138,7 @@ function renderExecutions(panel) {
     if (run.status === 'blocked') row.className = 'table-warning';
     else if (run.status !== 'completed') row.className = 'table-danger';
     var trigger = run.trigger === 'manual' ? tr('manual') : (run.trigger === 'dependency' ? tr('dependencyOrigin') : tr('scheduled'));
+    if (run.processCode) trigger = '[' + run.processCode + '] ' + trigger;
     if (run.actor) trigger += ' (' + run.actor + ')';
     if (run.dependencyOrigin === 'forced') trigger += ' · ' + tr('forcedOrigin');
     if (run.dependencySourceJobId) {
@@ -1238,7 +1240,9 @@ function showExecutions(jobId) {
   getModal('executions-modal').show();
   $.get(routes.executions, { id: jobId }, function(panel) {
     loading.classList.add('d-none');
-    document.getElementById('executions-task-name').textContent = panel.name;
+    document.getElementById('executions-task-name').textContent = panel.processCode
+      ? '[' + panel.processCode + '] ' + panel.name
+      : panel.name;
     renderExecutions(panel);
   }).fail(function() {
     loading.classList.add('d-none');

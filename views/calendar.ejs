@@ -51,6 +51,7 @@
             <li class="calendar-event">
               <span class="calendar-event-time"><%= clock(entry.first, entry.seconds) %><% if (entry.count > 1) { %>–<%= clock(entry.last, entry.seconds) %> · <%= entry.count %>×<% } %></span>
               <strong><%= entry.name %></strong>
+              <% if (entry.processCode) { %><code class="calendar-event-code"><%= entry.processCode %></code><% } %>
             </li>
           <% }); %>
         </ol>

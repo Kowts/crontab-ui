@@ -325,7 +325,17 @@ const auditErrorLog = createLogThrottle(5 * 60 * 1000);
 function audit(event) {
   try {
     rotateLog(auditFile);
-    const entry = `${JSON.stringify({ timestamp: new Date().toISOString(), ...redact(event) })}\n`;
+    let processCode = null;
+    try {
+      const task = event.jobId ? db.getAllData().find((job) => job._id === event.jobId) : null;
+      processCode = typeof task?.process_code === 'string' && task.process_code.trim()
+        ? task.process_code.trim() : null;
+    } catch (_error) { /* Audit remains available when the datastore is closing. */ }
+    const entry = `${JSON.stringify({
+      timestamp: new Date().toISOString(),
+      ...redact(event),
+      ...(processCode && { processCode }),
+    })}\n`;
     let writeError;
     for (let attempt = 0; attempt < auditWriteAttempts; attempt += 1) {
       try {
@@ -437,6 +447,7 @@ function recordExecution({
   dependencyReason = null,
   dependencySourceJobId = null,
   forcedNote = null,
+  processCode = job.process_code || null,
 }) {
   try {
     db.createExecution({
@@ -458,6 +469,7 @@ function recordExecution({
       dependencyReason,
       dependencySourceJobId,
       forcedNote,
+      processCode,
     });
   } catch (error) {
     audit({ operationId, type: 'execution_history', jobId: job._id, status: 'failed', error: error.message });
@@ -505,6 +517,7 @@ function deliverDependencyBlockMail(job, operationId, reason) {
     '0',
     'blocked',
     JSON.stringify(reason || {}),
+    job.process_code || '',
   ]);
   watchMailerProcess(child, { operationId, jobId: job._id });
   if (child.unref) child.unref();
@@ -629,7 +642,14 @@ function deliverMail(tab, operationId, result, failed) {
   const outcome = failed ? 'failed' : 'succeeded';
   const durationMs = Number.isSafeInteger(result.durationMs) && result.durationMs >= 0 ? String(result.durationMs) : '';
   const exitCode = Number.isSafeInteger(result.exitCode) ? String(result.exitCode) : '';
-  const child = dispatchMailer([tab._id, operationId, outcome, durationMs, exitCode]);
+  const child = dispatchMailer([
+    tab._id,
+    operationId,
+    outcome,
+    durationMs,
+    exitCode,
+    tab.process_code || '',
+  ]);
   watchMailerProcess(child, { operationId, jobId: tab._id });
   if (child.unref) child.unref();
   return true;
@@ -1716,6 +1736,7 @@ exports.normalise_database = (temporaryFile, callback, options = {}) => {
 function importFingerprint(job) {
   return JSON.stringify([
     String(job.name || '').trim(),
+    String(job.process_code || '').trim(),
     job.execution_mode === 'structured' ? job.structured_execution : String(job.command || '').trim(),
     String(job.schedule || '').trim(),
   ]);

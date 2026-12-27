@@ -1268,6 +1268,7 @@ describe('Crontab UI', () => {
             { version: '0003_sqlite_users' },
             { version: '0004_execution_run_parameters' },
             { version: '0005_process_dependencies' },
+            { version: '0006_execution_process_code' },
           ]);
 
         expect(datastore.listExecutionTargets().map((target) => [target.id, target.healthStatus]))

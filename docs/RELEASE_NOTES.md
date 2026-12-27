@@ -14,12 +14,15 @@
 - Operators can force a blocked manual execution only with a 1–500 character note.
 - Execution history distinguishes dependency-triggered, blocked and forced executions.
 - Configuration database export intentionally omits task dependencies.
+- Tasks may carry an optional `process_code` for cross-platform Automation Hub
+  correlation. The code is shown in the task list, dashboard, calendar, execution
+  history and notification emails while the internal task ID remains unchanged.
 
 ### Upgrade notes
 
-This adds migration `0005_process_dependencies`. Existing task documents remain
-compatible and task dependencies are stored locally. Back up the SQLite database
-before upgrading, as for any release.
+This adds migrations `0005_process_dependencies` and `0006_execution_process_code`.
+Existing task documents remain compatible; tasks and executions without a code
+remain valid. Back up the SQLite database before upgrading, as for any release.
 
 ### Validation
 
