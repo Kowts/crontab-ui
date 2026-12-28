@@ -7,6 +7,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD}
     volumes:
       - crontab-postgresql:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
     networks:
       - crontab-ui-internal
     restart: unless-stopped

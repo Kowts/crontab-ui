@@ -5392,6 +5392,7 @@ describe('Application bootstrap', () => {
         if (name === './app') return { createApp: () => ({ locals: {} }), startServer() { events.push('server'); return {}; } };
         if (name === './config/privileges') return { validateProductionPrivileges() {} };
         if (name === './config/file-permissions') return { validateFilePermissions() {} };
+        if (name === './config/database') return { resolvedActiveDatabaseConfig: () => ({ engine: 'sqlite' }) };
         if (name === './lib/alerting') return { startWatchdog() { events.push('watchdog'); } };
         throw new Error('Unexpected bootstrap dependency');
       },
@@ -5409,6 +5410,7 @@ describe('Application bootstrap', () => {
         if (name === './app') return { createApp: () => ({}), startServer() { events.push('server'); return {}; } };
         if (name === './config/privileges') return { validateProductionPrivileges: () => { throw new Error('must not run as root'); } };
         if (name === './config/file-permissions') return { validateFilePermissions() {} };
+        if (name === './config/database') return { resolvedActiveDatabaseConfig: () => ({ engine: 'sqlite' }) };
         if (name === './lib/alerting') return { startWatchdog() {} };
         throw new Error('Unexpected bootstrap dependency');
       },
@@ -5447,6 +5449,9 @@ describe('Application bootstrap', () => {
               throw new Error('Database file has overly open permissions');
             },
           };
+        }
+        if (name === './config/database') {
+          return { resolvedActiveDatabaseConfig: () => ({ engine: 'sqlite' }) };
         }
         if (name === './lib/alerting') {
           return { startWatchdog() {} };
