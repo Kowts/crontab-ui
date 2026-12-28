@@ -1,0 +1,96 @@
+'use strict';
+
+/* global describe, it, expect, afterAll */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const supertest = require('supertest');
+
+const testDbPath = fs.mkdtempSync(path.join(os.tmpdir(), 'crontab-ui-postgresql-config-'));
+process.env.CRON_DB_PATH = testDbPath;
+process.env.CRON_PATH = testDbPath;
+process.env.PORT = '0';
+process.env.HOST = '127.0.0.1';
+process.env.NODE_ENV = 'test';
+process.env.AUTH_PROVIDER = 'env';
+process.env.CSRF_SECRET = 'postgresql-config-test-secret';
+delete process.env.BASIC_AUTH_USERS_JSON;
+delete process.env.BASIC_AUTH_USER;
+delete process.env.BASIC_AUTH_PWD;
+
+const {
+  normaliseDatabaseConfig,
+  publicDatabaseConfig,
+  writeSavedDatabaseConfig,
+  readSavedDatabaseConfig,
+} = require('../config/database');
+const { createApp } = require('../app');
+const app = createApp();
+const crontab = require('../crontab');
+
+describe('PostgreSQL database configuration', () => {
+  it('defaults to SQLite and accepts a valid PostgreSQL configuration', () => {
+    expect(normaliseDatabaseConfig({}, testDbPath)).toMatchObject({ engine: 'sqlite', postgresPort: 5432 });
+    expect(normaliseDatabaseConfig({
+      engine: 'postgresql',
+      postgresHost: 'db.internal',
+      postgresPort: 5432,
+      postgresDatabase: 'automation',
+      postgresUser: 'crontab_ui',
+      postgresPassword: 'secret',
+      postgresSslMode: 'require',
+      postgresSchema: 'crontab_ui',
+    }, testDbPath)).toMatchObject({
+      engine: 'postgresql',
+      postgresHost: 'db.internal',
+      postgresSchema: 'crontab_ui',
+      postgresPassword: 'secret',
+    });
+  });
+
+  it('rejects invalid engine, port, schema and required PostgreSQL fields', () => {
+    expect(() => normaliseDatabaseConfig({ engine: 'mysql' }, testDbPath)).toThrow();
+    expect(() => normaliseDatabaseConfig({
+      engine: 'postgresql', postgresHost: '', postgresDatabase: '', postgresUser: '',
+    }, testDbPath)).toThrow();
+    expect(() => normaliseDatabaseConfig({
+      engine: 'postgresql', postgresHost: 'db', postgresPort: 70000,
+      postgresDatabase: 'automation', postgresUser: 'app',
+    }, testDbPath)).toThrow();
+    expect(() => normaliseDatabaseConfig({
+      engine: 'postgresql', postgresHost: 'db', postgresDatabase: 'automation',
+      postgresUser: 'app', postgresSchema: 'wrong-schema-name! ',
+    }, testDbPath)).toThrow();
+  });
+
+  it('keeps passwords out of public configuration and persists pending settings', () => {
+    const config = normaliseDatabaseConfig({
+      engine: 'postgresql',
+      postgresHost: 'db.internal',
+      postgresPort: 5432,
+      postgresDatabase: 'automation',
+      postgresUser: 'crontab_ui',
+      postgresPassword: 'never-return-this',
+      postgresSslMode: 'require',
+      postgresSchema: 'crontab_ui',
+    }, testDbPath);
+    const publicConfig = publicDatabaseConfig(config);
+    expect(publicConfig).not.toHaveProperty('postgresPassword');
+    expect(publicConfig.postgresPasswordSet).toBe(true);
+
+    writeSavedDatabaseConfig(config, testDbPath);
+    expect(readSavedDatabaseConfig(testDbPath).postgresPassword).toBe('never-return-this');
+  });
+
+  it('exposes active and pending configuration without the password', async () => {
+    const client = supertest(app);
+    const response = await client.get('/api/settings/database').expect(200);
+    expect(response.body.active.engine).toBe('sqlite');
+    expect(response.body.active).not.toHaveProperty('postgresPassword');
+  });
+});
+
+afterAll(() => {
+  crontab.close_db();
+  fs.rmSync(testDbPath, { recursive: true, force: true });
+});

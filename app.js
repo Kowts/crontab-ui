@@ -50,6 +50,14 @@ const {
 } = require('./config/execution-environments');
 const { normaliseDependencies } = require('./config/dependencies');
 const { requireProcessCode } = require('./config/process-code');
+const {
+  configuredDatabaseConfig,
+  normaliseDatabaseConfig,
+  publicDatabaseConfig,
+  readSavedDatabaseConfig,
+  writeSavedDatabaseConfig,
+} = require('./config/database');
+const { testPostgreSqlConnection } = require('./lib/postgresql');
 
 dayjs.extend(relativeTime);
 
@@ -701,6 +709,86 @@ for (const [action, active] of [['activate', true], ['deactivate', false]]) {
     }
   });
 }
+
+app.get(routes.database_settings, requireRole('admin'), (req, res) => {
+  try {
+    const active = configuredDatabaseConfig(crontab.db_folder);
+    const saved = readSavedDatabaseConfig(crontab.db_folder);
+    return res.json({
+      active: publicDatabaseConfig(active),
+      pending: saved ? publicDatabaseConfig(saved) : null,
+      restartRequired: Boolean(saved) && JSON.stringify(publicDatabaseConfig(active)) !== JSON.stringify(publicDatabaseConfig(saved)),
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 422).json({ message: error.message, code: error.code });
+  }
+});
+
+app.post(`${routes.database_settings}/test`, requireRole('admin'), auditOperation('test_database_connection', () => ({ type: 'postgresql' })), (req, res) => {
+  let config;
+  try {
+    config = normaliseDatabaseConfig(req.body, crontab.db_folder);
+  } catch (error) {
+    return res.status(error.statusCode || 422).json({ message: error.message, code: error.code });
+  }
+  if (config.engine !== 'postgresql') {
+    return res.json({ ok: true, engine: 'sqlite', database: config.sqlitePath });
+  }
+  testPostgreSqlConnection(config).then((result) => {
+    res.json(result);
+  }).catch((error) => {
+    res.status(error.statusCode || 502).json({ ok: false, message: error.message, code: error.code, detail: error.detail });
+  });
+});
+
+app.post(`${routes.database_settings}/save`, requireRole('admin'), auditOperation('save_database_config', () => ({ type: 'database' })), (req, res) => {
+  let config;
+  try {
+    config = normaliseDatabaseConfig(req.body, crontab.db_folder);
+  } catch (error) {
+    return res.status(error.statusCode || 422).json({ message: error.message, code: error.code });
+  }
+  const saveAndRespond = () => {
+    try {
+      writeSavedDatabaseConfig(config, crontab.db_folder);
+      return res.status(202).json({
+        ok: true,
+        pending: publicDatabaseConfig(config),
+        active: publicDatabaseConfig(configuredDatabaseConfig(crontab.db_folder)),
+        restartRequired: true,
+      });
+    } catch (error) {
+      return res.status(error.statusCode || 500).json({ message: error.message, code: error.code });
+    }
+  };
+  if (config.engine === 'sqlite') return saveAndRespond();
+  testPostgreSqlConnection(config).then(saveAndRespond).catch((error) => {
+    res.status(error.statusCode || 502).json({ ok: false, message: error.message, code: error.code, detail: error.detail });
+  });
+});
+
+app.post(`${routes.database_settings}/migrate`, requireRole('admin'), auditOperation('migrate_database', () => ({ type: 'postgresql' })), (req, res) => {
+  let config;
+  try {
+    config = normaliseDatabaseConfig(req.body, crontab.db_folder);
+  } catch (error) {
+    return res.status(error.statusCode || 422).json({ message: error.message, code: error.code });
+  }
+  if (config.engine !== 'postgresql') {
+    return res.status(422).json({ message: 'PostgreSQL must be selected for migration', code: 'DATABASE_ENGINE_INVALID' });
+  }
+  testPostgreSqlConnection(config).then((connection) => {
+    res.status(202).json({
+      ok: true,
+      message: 'PostgreSQL connection verified; migration service is ready.',
+      connection,
+      migrated: false,
+      nextStep: 'Run the migration phase implementation.',
+    });
+  }).catch((error) => {
+    res.status(error.statusCode || 502).json({ ok: false, message: error.message, code: error.code, detail: error.detail });
+  });
+});
 
 app.post(routes.locale, requireRole('viewer'), (req, res) => {
   if (!['en', 'pt'].includes(req.body.locale)) return res.status(400).json({ message: 'Invalid locale' });

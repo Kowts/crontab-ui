@@ -37,6 +37,7 @@ const routes = {
   execution_targets: '/api/execution-targets',
   execution_environments: '/api/execution-environments',
   tasks: '/api/tasks',
+  database_settings: '/api/settings/database',
   locale: '/locale',
   login: '/login',
   logout: '/logout',
