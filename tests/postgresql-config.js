@@ -84,6 +84,7 @@ describe('PostgreSQL database configuration', () => {
   });
 
   it('exposes active and pending configuration without the password', async () => {
+    fs.rmSync(path.join(testDbPath, 'database.json'), { force: true });
     const client = supertest(app);
     const response = await client.get('/api/settings/database').expect(200);
     expect(response.body.active.engine).toBe('sqlite');

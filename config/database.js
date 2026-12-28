@@ -39,7 +39,13 @@ function configuredDatabaseConfig(dataDir = process.env.CRON_DB_PATH || path.joi
 }
 
 function resolvedActiveDatabaseConfig(dataDir = process.env.CRON_DB_PATH || path.join(__dirname, '..', 'crontabs')) {
-  return configuredDatabaseConfig(dataDir);
+  if (process.env.DATABASE_ENGINE) return configuredDatabaseConfig(dataDir);
+  try {
+    const saved = readSavedDatabaseConfig(dataDir);
+    return saved || configuredDatabaseConfig(dataDir);
+  } catch (_error) {
+    return configuredDatabaseConfig(dataDir);
+  }
 }
 
 function normaliseDatabaseConfig(input, dataDir = process.env.CRON_DB_PATH || path.join(__dirname, '..', 'crontabs')) {

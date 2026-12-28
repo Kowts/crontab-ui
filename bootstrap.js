@@ -6,7 +6,8 @@ const { validateProductionPrivileges } = require('./config/privileges');
 const { validateFilePermissions } = require('./config/file-permissions');
 const { startWatchdog } = require('./lib/alerting');
 function activeDatabaseEngine() {
-  return process.env.DATABASE_ENGINE === 'postgresql' ? 'postgresql' : 'sqlite';
+  const { resolvedActiveDatabaseConfig } = require('./config/database');
+  return resolvedActiveDatabaseConfig(crontab.db_folder).engine;
 }
 
 // Rejeita configurações inseguras antes de expôr o serviço.
