@@ -148,6 +148,42 @@ PostgreSQL then runs in the private Compose network. Do not expose the database
 port to untrusted networks. Keep `POSTGRES_PASSWORD` in a secret file or process
 environment, never in Git.
 
+### PostgreSQL startup 502 recovery
+
+If the Node process exits during PostgreSQL initialisation and Nginx reports
+`502 Bad Gateway`, inspect the service log before changing data:
+
+```bash
+sudo systemctl status crontab-ui --no-pager -l
+sudo journalctl -u crontab-ui -n 200 --no-pager
+```
+
+The PostgreSQL schema and table identifiers must remain correctly quoted.
+When upgrading to a release containing the PostgreSQL datastore fix, deploy the
+new application build and restart the service:
+
+```bash
+cd /opt/crontab-ui
+git pull --ff-only
+npm ci --omit=dev
+sudo systemctl restart crontab-ui
+sudo systemctl status crontab-ui --no-pager -l
+curl --fail --silent http://127.0.0.1:8509/healthz
+```
+
+To recover immediately with SQLite while PostgreSQL is investigated, stop the
+service, preserve the pending PostgreSQL configuration, remove or rename
+`CRON_DB_PATH/database.json`, and restart. If `DATABASE_ENGINE=postgresql` is
+set in the environment or `.env.production`, change it to `sqlite` or remove it:
+
+```bash
+sudo systemctl stop crontab-ui
+sudo mv /opt/crontab-ui-data/database.json \
+  /opt/crontab-ui-data/database.json.postgresql-backup
+sudo systemctl start crontab-ui
+curl --fail --silent http://127.0.0.1:8509/healthz
+```
+
 ## PostgreSQL database
 
 SQLite is the default database. PostgreSQL can be prepared and migrated from

@@ -18,6 +18,27 @@ function fakeStore() {
 }
 
 describe('PostgreSQL datastore interface', () => {
+  it('quotes schema and table names with closing SQL identifiers', async () => {
+    const store = fakeStore();
+    const statements = [];
+    store.pool = {
+      query(sql) {
+        statements.push(sql);
+        return Promise.resolve({ rows: [] });
+      },
+    };
+
+    store.createSession({
+      id: 'session-pg',
+      user: 'admin',
+      issuedAt: 100,
+      expiresAt: 200,
+    });
+    await store.flushWrites();
+
+    expect(statements.join('\n')).toContain('INSERT INTO "crontab_ui"."sessions"');
+  });
+
   it('keeps the synchronous cache contract for jobs', () => {
     const store = fakeStore();
     store.insert({
