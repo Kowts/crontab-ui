@@ -5,7 +5,7 @@ const crontab = require('./crontab');
 const { validateProductionPrivileges } = require('./config/privileges');
 const { validateFilePermissions } = require('./config/file-permissions');
 const { startWatchdog } = require('./lib/alerting');
-const { configuredDatabaseConfig } = require('./config/database');
+const { resolvedActiveDatabaseConfig } = require('./config/database');
 
 // Rejeita configurações inseguras antes de expôr o serviço.
 validateProductionPrivileges({ nodeEnv: process.env.NODE_ENV });
@@ -13,7 +13,7 @@ validateFilePermissions({
   nodeEnv: process.env.NODE_ENV,
   dbFolder: crontab.db_folder,
   logFolder: crontab.log_folder,
-  dbFile: configuredDatabaseConfig(crontab.db_folder).engine === 'postgresql'
+  dbFile: resolvedActiveDatabaseConfig(crontab.db_folder).engine === 'postgresql'
     ? null
     : crontab.crontab_db_file,
 });

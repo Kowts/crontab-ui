@@ -27,7 +27,7 @@ const {
   validateUserRecords,
 } = require('./lib/database');
 const { PostgreSqlDatastore } = require('./lib/postgresql-datastore');
-const { configuredDatabaseConfig } = require('./config/database');
+const { resolvedActiveDatabaseConfig } = require('./config/database');
 const { assertRunParametersSupported, validateStructuredTask } = require('./config/structured-tasks');
 const { resolveRunParameters, validateRunParameterDefinitions } = require('./config/run-parameters');
 const { validateEnvironmentPayload: validateExecutionEnvironmentPayload } = require('./config/execution-environments');
@@ -51,7 +51,7 @@ const auditFile = path.join(logFolder, 'operations.jsonl');
 const envFile = path.join(dbFolder, 'env.db');
 const crontabDbFile = path.join(dbFolder, 'crontab.db');
 
-const databaseConfig = configuredDatabaseConfig(dbFolder);
+const databaseConfig = resolvedActiveDatabaseConfig(dbFolder);
 const db = databaseConfig.engine === 'postgresql'
   ? new PostgreSqlDatastore({ config: databaseConfig })
   : new SqliteDatastore({ filename: crontabDbFile });

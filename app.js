@@ -51,7 +51,7 @@ const {
 const { normaliseDependencies } = require('./config/dependencies');
 const { requireProcessCode } = require('./config/process-code');
 const {
-  configuredDatabaseConfig,
+  resolvedActiveDatabaseConfig,
   normaliseDatabaseConfig,
   publicDatabaseConfig,
   readSavedDatabaseConfig,
@@ -727,7 +727,7 @@ for (const [action, active] of [['activate', true], ['deactivate', false]]) {
 
 app.get(routes.database_settings, requireRole('admin'), (req, res) => {
   try {
-    const active = configuredDatabaseConfig(crontab.db_folder);
+    const active = resolvedActiveDatabaseConfig(crontab.db_folder);
     const saved = readSavedDatabaseConfig(crontab.db_folder);
     return res.json({
       active: publicDatabaseConfig(active),
@@ -762,7 +762,7 @@ app.post(`${routes.database_settings}/save`, requireRole('admin'), auditOperatio
     const payload = { ...req.body };
     if (!payload.postgresPassword) {
       const saved = readSavedDatabaseConfig(crontab.db_folder);
-      const active = configuredDatabaseConfig(crontab.db_folder);
+      const active = resolvedActiveDatabaseConfig(crontab.db_folder);
       payload.postgresPassword = saved?.postgresPassword || active.postgresPassword || '';
     }
     config = normaliseDatabaseConfig(payload, crontab.db_folder);
@@ -775,7 +775,7 @@ app.post(`${routes.database_settings}/save`, requireRole('admin'), auditOperatio
       return res.status(202).json({
         ok: true,
         pending: publicDatabaseConfig(config),
-        active: publicDatabaseConfig(configuredDatabaseConfig(crontab.db_folder)),
+        active: publicDatabaseConfig(resolvedActiveDatabaseConfig(crontab.db_folder)),
         restartRequired: true,
       });
     } catch (error) {

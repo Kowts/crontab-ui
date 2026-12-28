@@ -38,6 +38,10 @@ function configuredDatabaseConfig(dataDir = process.env.CRON_DB_PATH || path.joi
   };
 }
 
+function resolvedActiveDatabaseConfig(dataDir = process.env.CRON_DB_PATH || path.join(__dirname, '..', 'crontabs')) {
+  return configuredDatabaseConfig(dataDir);
+}
+
 function normaliseDatabaseConfig(input, dataDir = process.env.CRON_DB_PATH || path.join(__dirname, '..', 'crontabs')) {
   if (!isPlainObject(input)) {
     throw Object.assign(new Error('Database configuration must be an object'), {
@@ -142,6 +146,7 @@ module.exports = {
   SSL_MODES,
   SCHEMA_PATTERN,
   configuredDatabaseConfig,
+  resolvedActiveDatabaseConfig,
   normaliseDatabaseConfig,
   publicDatabaseConfig,
   databaseConfigFile,
