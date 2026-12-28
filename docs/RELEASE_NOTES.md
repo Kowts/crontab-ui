@@ -32,10 +32,12 @@ database before upgrading, as for any release.
 
 ### Validation
 
-The feature is covered by focused dependency and process-code tests and the existing Vitest suite.
-ESLint, the complete 476-test suite and coverage thresholds pass on Windows. Docker
-integration and visual browser validation remain environment-dependent and require
-Linux/Docker or a configured Chromium instance.
+The feature is covered by focused dependency, process-code and PostgreSQL datastore tests.
+ESLint has no errors, the complete 496-test suite passes serially and coverage thresholds
+pass: 71.05% statements, 65.31% branches, 74.23% functions and 73.54% lines.
+The production dependency audit reports zero vulnerabilities. Docker/PostgreSQL integration
+and visual browser validation remain environment-dependent and require Linux/Docker or a
+configured Chromium instance.
 
 ## 0.8.0
 

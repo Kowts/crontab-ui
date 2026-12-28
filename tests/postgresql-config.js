@@ -23,6 +23,8 @@ const {
   publicDatabaseConfig,
   writeSavedDatabaseConfig,
   readSavedDatabaseConfig,
+  configuredDatabaseConfig,
+  resolvedActiveDatabaseConfig,
 } = require('../config/database');
 const { createApp } = require('../app');
 const app = createApp();
@@ -62,6 +64,35 @@ describe('PostgreSQL database configuration', () => {
       engine: 'postgresql', postgresHost: 'db', postgresDatabase: 'automation',
       postgresUser: 'app', postgresSchema: 'wrong-schema-name! ',
     }, testDbPath)).toThrow();
+  });
+
+  it('rejects invalid environment configuration and corrupt saved configuration', () => {
+    const savedEngine = process.env.DATABASE_ENGINE;
+    const savedHost = process.env.POSTGRES_HOST;
+    const savedDatabase = process.env.POSTGRES_DATABASE;
+    const savedUser = process.env.POSTGRES_USER;
+    try {
+      process.env.DATABASE_ENGINE = 'mysql';
+      expect(() => configuredDatabaseConfig(testDbPath)).toThrow(expect.objectContaining({
+        code: 'DATABASE_ENGINE_INVALID',
+      }));
+
+      delete process.env.DATABASE_ENGINE;
+      fs.writeFileSync(path.join(testDbPath, 'database.json'), '{invalid-json', { mode: 0o600 });
+      expect(() => resolvedActiveDatabaseConfig(testDbPath)).toThrow(expect.objectContaining({
+        code: 'DATABASE_CONFIG_INVALID',
+      }));
+    } finally {
+      fs.rmSync(path.join(testDbPath, 'database.json'), { force: true });
+      if (savedEngine === undefined) delete process.env.DATABASE_ENGINE;
+      else process.env.DATABASE_ENGINE = savedEngine;
+      if (savedHost === undefined) delete process.env.POSTGRES_HOST;
+      else process.env.POSTGRES_HOST = savedHost;
+      if (savedDatabase === undefined) delete process.env.POSTGRES_DATABASE;
+      else process.env.POSTGRES_DATABASE = savedDatabase;
+      if (savedUser === undefined) delete process.env.POSTGRES_USER;
+      else process.env.POSTGRES_USER = savedUser;
+    }
   });
 
   it('keeps passwords out of public configuration and persists pending settings', () => {

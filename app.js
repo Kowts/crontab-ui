@@ -206,6 +206,12 @@ if (authProvider === 'env' && authEnabled) validateRoleAssignments(environmentUs
 if (process.env.NODE_ENV === 'production' && !process.env.CSRF_SECRET) {
   throw new Error('CSRF_SECRET is required in production');
 }
+if (process.env.NODE_ENV === 'production' && process.env.CSRF_SECRET.length < 32) {
+  throw new Error('CSRF_SECRET must be at least 32 characters in production');
+}
+if (process.env.AUTH_SESSION_SECRET && process.env.AUTH_SESSION_SECRET.length < 32) {
+  throw new Error('AUTH_SESSION_SECRET must be at least 32 characters');
+}
 if (!authEnabled && !isLoopback && process.env.ALLOW_INSECURE_NO_AUTH !== 'true') {
   throw new Error('BASIC_AUTH_USER and BASIC_AUTH_PWD are required when HOST is not loopback');
 }
@@ -639,6 +645,7 @@ app.post(routes.users, requireRole('admin'), auditOperation('create_user', (req)
       id: crypto.randomUUID(), username, passwordHash, role, active: true,
       actor: req.auth?.user || 'local', now: Date.now(),
     });
+    await crontab.flushDatabaseWrites();
     return res.status(201).json(serializeUser(user));
   } catch (error) {
     const status = error.statusCode || (error.code === 'SQLITE_CONSTRAINT_UNIQUE' ? 409 : 422);
@@ -658,7 +665,7 @@ app.patch(`${routes.users}/:id`, requireRole('admin'), auditOperation('update_us
   userId: req.params.id,
   role: typeof req.body.role === 'string' ? req.body.role : null,
   active: typeof req.body.active === 'boolean' ? req.body.active : null,
-})), (req, res) => {
+})), async (req, res) => {
   if (!requireSqliteUserProvider(res)) return;
   if (!validUserId(req.params.id) || !Number.isSafeInteger(req.body.revision) || req.body.revision < 1
     || Object.keys(req.body).some((key) => !['revision', 'role', 'active'].includes(key))
@@ -678,6 +685,7 @@ app.patch(`${routes.users}/:id`, requireRole('admin'), auditOperation('update_us
         || (Object.hasOwn(changes, 'active') && changes.active !== previousUser.active)));
     const user = crontab.users.update(req.params.id, req.body.revision, changes, req.auth?.user || 'local');
     if (!user) return res.status(409).json({ message: 'User revision is stale or the account no longer exists' });
+    await crontab.flushDatabaseWrites();
     return res.json({ ...serializeUser(user), current_session_revoked: currentSessionRevoked });
   } catch (error) {
     return res.status(error.statusCode || 422).json({ message: error.message });
@@ -698,6 +706,7 @@ app.post(`${routes.users}/:id/reset-password`, requireRole('admin'), auditOperat
     const previousUser = crontab.users.get(req.params.id);
     const user = crontab.users.update(req.params.id, req.body.revision, { passwordHash }, req.auth?.user || 'local');
     if (!user) return res.status(409).json({ message: 'User revision is stale or the account no longer exists' });
+    await crontab.flushDatabaseWrites();
     return res.json({ ...serializeUser(user), current_session_revoked: previousUser?.username === req.auth?.user });
   } catch (error) {
     return res.status(error.statusCode || 422).json({ message: error.message });
@@ -705,7 +714,7 @@ app.post(`${routes.users}/:id/reset-password`, requireRole('admin'), auditOperat
 });
 
 for (const [action, active] of [['activate', true], ['deactivate', false]]) {
-  app.post(`${routes.users}/:id/${action}`, requireRole('admin'), auditOperation(`${action}_user`, (req) => ({ userId: req.params.id })), (req, res) => {
+  app.post(`${routes.users}/:id/${action}`, requireRole('admin'), auditOperation(`${action}_user`, (req) => ({ userId: req.params.id })), async (req, res) => {
     if (!requireSqliteUserProvider(res)) return;
     if (!validUserId(req.params.id) || !Number.isSafeInteger(req.body.revision) || req.body.revision < 1
       || Object.keys(req.body).some((key) => key !== 'revision')) {
@@ -715,6 +724,7 @@ for (const [action, active] of [['activate', true], ['deactivate', false]]) {
       const previousUser = crontab.users.get(req.params.id);
       const user = crontab.users.update(req.params.id, req.body.revision, { active }, req.auth?.user || 'local');
       if (!user) return res.status(409).json({ message: 'User revision is stale or the account no longer exists' });
+      await crontab.flushDatabaseWrites();
       return res.json({
         ...serializeUser(user),
         current_session_revoked: previousUser?.username === req.auth?.user && previousUser.active !== user.active,
@@ -1158,7 +1168,7 @@ app.get(routes.execution_environments, requireRole('viewer'), (req, res) => {
   }
 });
 
-app.post(`${routes.execution_environments}`, requireRole('admin'), auditExecutionEnvironment('create'), (req, res) => {
+app.post(`${routes.execution_environments}`, requireRole('admin'), auditExecutionEnvironment('create'), async (req, res) => {
   try {
     const payload = validateExecutionEnvironmentPayload(req.body);
     const target = crontab.listExecutionTargets().find((item) => item.id === payload.targetId && item.enabled);
@@ -1170,6 +1180,7 @@ app.post(`${routes.execution_environments}`, requireRole('admin'), auditExecutio
       now: Date.now(),
     });
     req.executionEnvironmentId = environment.id;
+    await crontab.flushDatabaseWrites();
     return res.status(201).json({
       id: environment.id,
       code: environment.code,
@@ -1189,7 +1200,7 @@ app.get(`${routes.execution_environments}/:id`, requireRole('viewer'), (req, res
   return res.json(serializeExecutionEnvironment(environment));
 });
 
-app.patch(`${routes.execution_environments}/:id`, requireRole('admin'), auditExecutionEnvironment('update'), (req, res) => {
+app.patch(`${routes.execution_environments}/:id`, requireRole('admin'), auditExecutionEnvironment('update'), async (req, res) => {
   if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(400).json({ message: 'Invalid environment id' });
   try {
     const payload = validateExecutionEnvironmentPayload(req.body, { partial: true });
@@ -1199,13 +1210,14 @@ app.patch(`${routes.execution_environments}/:id`, requireRole('admin'), auditExe
     const { revision, ...changes } = payload;
     const environment = crontab.updateExecutionEnvironment(req.params.id, revision, changes, executionEnvironmentActor(req));
     if (!environment) return res.status(409).json({ message: 'Environment revision is stale or no longer exists' });
+    await crontab.flushDatabaseWrites();
     return res.json(serializeExecutionEnvironment(environment));
   } catch (error) {
     return environmentError(res, error);
   }
 });
 
-app.delete(`${routes.execution_environments}/:id`, requireRole('admin'), auditExecutionEnvironment('delete'), (req, res) => {
+app.delete(`${routes.execution_environments}/:id`, requireRole('admin'), auditExecutionEnvironment('delete'), async (req, res) => {
   if (!/^[0-9a-f-]{36}$/i.test(req.params.id) || !Number.isSafeInteger(req.body.revision) || req.body.revision < 1) {
     return res.status(400).json({ message: 'A valid environment id and revision are required' });
   }
@@ -1213,6 +1225,7 @@ app.delete(`${routes.execution_environments}/:id`, requireRole('admin'), auditEx
     if (!crontab.deleteExecutionEnvironment(req.params.id, req.body.revision)) {
       return res.status(409).json({ message: 'Environment revision is stale or no longer exists' });
     }
+    await crontab.flushDatabaseWrites();
     return res.status(204).end();
   } catch (error) {
     return environmentError(res, error);
@@ -1220,7 +1233,7 @@ app.delete(`${routes.execution_environments}/:id`, requireRole('admin'), auditEx
 });
 
 for (const [action, enabled] of [['disable', false], ['enable', true]]) {
-  app.post(`${routes.execution_environments}/:id/${action}`, requireRole('admin'), auditExecutionEnvironment(action), (req, res) => {
+  app.post(`${routes.execution_environments}/:id/${action}`, requireRole('admin'), auditExecutionEnvironment(action), async (req, res) => {
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id) || !Number.isSafeInteger(req.body.revision)) {
       return res.status(400).json({ message: 'A valid environment id and revision are required' });
     }
@@ -1228,15 +1241,16 @@ for (const [action, enabled] of [['disable', false], ['enable', true]]) {
       req.params.id, enabled, executionEnvironmentActor(req), req.body.revision,
     );
     if (!environment) return res.status(409).json({ message: 'Environment revision is stale or no longer exists' });
+    await crontab.flushDatabaseWrites();
     return res.json(serializeExecutionEnvironment(environment));
   });
 }
 
-app.post(`${routes.execution_environments}/:id/validate`, requireRole('admin'), auditExecutionEnvironment('validate'), (req, res) => {
+app.post(`${routes.execution_environments}/:id/validate`, requireRole('admin'), auditExecutionEnvironment('validate'), async (req, res) => {
   if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(400).json({ message: 'Invalid environment id' });
   const environment = crontab.getExecutionEnvironment(req.params.id);
   if (!environment) return res.status(404).json({ message: 'Execution environment not found' });
-  const recordValidation = (error, result) => {
+  const recordValidation = async (error, result) => {
     const status = error ? (error.statusCode === 503 ? 'unavailable' : 'invalid') : 'valid';
     const message = error ? error.message : result.message;
     try {
@@ -1247,6 +1261,7 @@ app.post(`${routes.execution_environments}/:id/validate`, requireRole('admin'), 
       crontab.updateExecutionTargetHealth(environment.targetId,
         status === 'valid' ? 'online' : status === 'unavailable' ? 'unavailable' : 'degraded',
         result?.agentVersion || null);
+      await crontab.flushDatabaseWrites();
     } catch (_databaseError) {
       return res.status(500).json({ message: 'Unable to record environment validation' });
     }

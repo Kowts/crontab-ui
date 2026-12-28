@@ -34,7 +34,7 @@ delete process.env.BASIC_AUTH_USERS_JSON;
 delete process.env.BASIC_AUTH_USER;
 delete process.env.BASIC_AUTH_PWD;
 delete process.env.AUTHZ_ROLE_MAP_JSON;
-process.env.CSRF_SECRET = 'test-csrf-secret';
+process.env.CSRF_SECRET = 'test-csrf-secret-with-at-least-32-characters';
 process.env.MAIL_PROFILES_JSON = JSON.stringify({
   operations: {
     transporter: 'smtps://mailer:password@smtp.example.test',
@@ -4242,7 +4242,7 @@ describe('Production transport configuration', () => {
     originalEnvironment = Object.fromEntries(environmentNames.map((name) => [name, process.env[name]]));
     for (const name of environmentNames) delete process.env[name];
     process.env.NODE_ENV = 'production';
-    process.env.CSRF_SECRET = 'test-csrf-secret';
+    process.env.CSRF_SECRET = 'test-csrf-secret-with-at-least-32-characters';
     process.env.BASIC_AUTH_USERS_JSON = JSON.stringify({ admin: 'transport-secret' });
     process.env.AUTHZ_ROLE_MAP_JSON = JSON.stringify({ admin: 'admin' });
   });

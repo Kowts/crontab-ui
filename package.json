@@ -25,7 +25,7 @@
   "dependencies": {
     "better-sqlite3": "11.10.0",
     "connect-busboy": "^1.0.0",
-    "cron-parser": "^5.5.0",
+    "cron-parser": "^5.12.1",
     "cronstrue": "^3.27.0",
     "dayjs": "^1.11.20",
     "ejs": "^3.1.10",
@@ -38,15 +38,17 @@
     "qs": "^6.16.0"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "^3.2.7",
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9.0.0",
     "globals": "^16.0.0",
     "prettier": "^3.5.0",
     "supertest": "^7.1.0",
-    "vitest": "^3.1.0"
+    "vitest": "^4.1.12"
   },
   "overrides": {
-    "proxy-addr": "2.0.8"
+    "proxy-addr": "2.0.8",
+    "cross-spawn": "7.1.1",
+    "semver": "7.8.6"
   },
   "engines": {
     "node": ">=20.0.0"

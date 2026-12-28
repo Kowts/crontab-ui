@@ -25,9 +25,23 @@ function boundedPort(value, fallback = 5432) {
 
 function configuredDatabaseConfig(dataDir = process.env.CRON_DB_PATH || path.join(__dirname, '..', 'crontabs')) {
   const defaultSqlitePath = path.join(dataDir, 'crontab.db');
+  const engine = process.env.DATABASE_ENGINE || 'sqlite';
+  if (!ENGINES.includes(engine)) {
+    throw Object.assign(new Error('DATABASE_ENGINE must be sqlite or postgresql'), {
+      statusCode: 422,
+      code: 'DATABASE_ENGINE_INVALID',
+    });
+  }
+  if (engine === 'postgresql'
+    && (!process.env.POSTGRES_HOST || !process.env.POSTGRES_DATABASE || !process.env.POSTGRES_USER)) {
+    throw Object.assign(new Error('PostgreSQL host, database and user are required'), {
+      statusCode: 422,
+      code: 'DATABASE_CONFIG_INVALID',
+    });
+  }
   return {
-    engine: process.env.DATABASE_ENGINE || 'sqlite',
-    sqlitePath: process.env.SQLITE_DATABASE_PATH || defaultSqlitePath,
+    engine,
+    sqlitePath: path.resolve(process.env.SQLITE_DATABASE_PATH || defaultSqlitePath),
     postgresHost: process.env.POSTGRES_HOST || '',
     postgresPort: boundedPort(process.env.POSTGRES_PORT),
     postgresDatabase: process.env.POSTGRES_DATABASE || '',
@@ -40,12 +54,8 @@ function configuredDatabaseConfig(dataDir = process.env.CRON_DB_PATH || path.joi
 
 function resolvedActiveDatabaseConfig(dataDir = process.env.CRON_DB_PATH || path.join(__dirname, '..', 'crontabs')) {
   if (process.env.DATABASE_ENGINE) return configuredDatabaseConfig(dataDir);
-  try {
-    const saved = readSavedDatabaseConfig(dataDir);
-    return saved || configuredDatabaseConfig(dataDir);
-  } catch (_error) {
-    return configuredDatabaseConfig(dataDir);
-  }
+  const saved = readSavedDatabaseConfig(dataDir);
+  return saved || configuredDatabaseConfig(dataDir);
 }
 
 function normaliseDatabaseConfig(input, dataDir = process.env.CRON_DB_PATH || path.join(__dirname, '..', 'crontabs')) {

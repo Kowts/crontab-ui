@@ -197,14 +197,14 @@ function setupAuth(app, {
     const authenticatedUsername = provider === 'sqlite' ? account.username : username;
     const sessionId = crypto.randomBytes(24).toString('base64url');
     try {
-      sessions.prune(now);
+      await Promise.resolve(sessions.prune(now));
       const session = { id: sessionId, user: authenticatedUsername, issuedAt: now, expiresAt: now + ttl };
       if (provider === 'sqlite') {
-        if (!userStore.createAuthenticatedSession(account.id, session)) {
+        if (!(await Promise.resolve(userStore.createAuthenticatedSession(account.id, session)))) {
           return renderLogin(req, res, 401, res.locals.t ? res.locals.t('invalidCredentials') : 'Invalid username or password.');
         }
       } else {
-        sessions.create(session);
+        await Promise.resolve(sessions.create(session));
       }
     } catch (error) {
       // Refusing to issue a session the store does not know about is the only safe outcome: a
@@ -221,13 +221,13 @@ function setupAuth(app, {
     return res.redirect(returnTo);
   });
 
-  app.post(logoutPath, (req, res) => {
+  app.post(logoutPath, async (req, res) => {
     // Withdrawing the record is what makes signing out mean something. Clearing the cookie alone
     // left any copy of it working until it expired.
     const session = currentSession(req);
     if (session) {
       try {
-        sessions.revoke(session.sid, Date.now());
+        await Promise.resolve(sessions.revoke(session.sid, Date.now()));
         audit({ type: 'auth', action: 'sign_out', user: session.user, sourceIp: req.ip });
       } catch (error) {
         console.error(`Unable to revoke the session record: ${error.message}`);

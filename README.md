@@ -249,7 +249,7 @@ Each created task receives `owner` and `createdBy`. Legacy tasks and tasks impor
 | `AUTH_PROVIDER` | `env` (default) or `sqlite`. Switch to `sqlite` only after `npm run users -- migrate` and verifying an active admin. |
 | `AUTHZ_ROLE_MAP_JSON` | JSON map from user to `viewer`, `executor`, `operator`, or `admin`. |
 | `CSRF_SECRET` | Persistent secret required in production. |
-| `AUTH_SESSION_SECRET` | Optional persistent session-signing secret; defaults to `CSRF_SECRET`. |
+| `AUTH_SESSION_SECRET` | Optional persistent session-signing secret with at least 32 characters; defaults to `CSRF_SECRET`. |
 | `AUTH_SESSION_TTL_MS` | Session lifetime in milliseconds; defaults to 8 hours (minimum 1 minute, maximum 7 days). |
 | `LOGIN_RATE_LIMIT_MAX` | Failed `POST /login` attempts allowed per source IP in the configured window; defaults to 10. Successful sign-ins do not count. |
 | `LOGIN_RATE_LIMIT_WINDOW_MS` | Login attempt window in milliseconds; defaults to 15 minutes (minimum 1 minute, maximum 24 hours). |

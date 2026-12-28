@@ -250,7 +250,7 @@ Cada tarefa criada recebe `owner` e `createdBy`. As tarefas antigas e as tarefas
 | `AUTH_PROVIDER` | `env` (predefinição) ou `sqlite`. Mudar para `sqlite` apenas depois de `npm run users -- migrate` e de confirmar um administrador activo. |
 | `AUTHZ_ROLE_MAP_JSON` | Mapa JSON de utilizador para `viewer`, `executor`, `operator` ou `admin`. |
 | `CSRF_SECRET` | Segredo persistente obrigatório em produção. |
-| `AUTH_SESSION_SECRET` | Segredo persistente opcional para assinar sessões; por omissão usa `CSRF_SECRET`. |
+| `AUTH_SESSION_SECRET` | Segredo persistente opcional para assinar sessões, com pelo menos 32 caracteres; por omissão usa `CSRF_SECRET`. |
 | `AUTH_SESSION_TTL_MS` | Duração da sessão em milissegundos; por omissão 8 horas (mínimo 1 minuto, máximo 7 dias). |
 | `LOGIN_RATE_LIMIT_MAX` | Tentativas falhadas de `POST /login` permitidas por IP de origem na janela configurada; por omissão 10. Os inícios de sessão bem-sucedidos não contam. |
 | `LOGIN_RATE_LIMIT_WINDOW_MS` | Janela de tentativas de login em milissegundos; por omissão 15 minutos (mínimo 1 minuto, máximo 24 horas). |

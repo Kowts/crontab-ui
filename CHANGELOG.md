@@ -20,8 +20,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- PostgreSQL startup now validates required environment fields and quoted identifiers, and no longer falls back silently to SQLite when saved configuration is invalid.
+- PostgreSQL user/session persistence now matches SQLite parity for the last-administrator protection, password changes and session revocation.
+- Internal 500 error details are hidden in production, SQLite read failures are explicit during shutdown and database-predeploy validation now covers PostgreSQL.
 - Published scheduled commands now pass the effective `COMMAND_MAX_BUFFER` to the runner, so scheduled runs use the configured output limit instead of the 1 MiB default.
 - Manual run status polling backs off from 1.5 s to 15 s, pauses in hidden tabs and honours `Retry-After`, so a long run no longer exhausts the request quota and blocks the application with `429 Too Many Requests`.
+
+### Changed
+
+- Updated Vitest and coverage tooling to 4.1.12 and patched production/test dependency versions for known moderate and critical advisories.
 
 ## [0.8.0]
 

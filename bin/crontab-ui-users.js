@@ -23,6 +23,7 @@ async function run(command, args = process.argv.slice(3)) {
     if (args.length) throw new Error('The migrate command takes no arguments');
     const backup = await createBackup();
     const result = await migrateLegacyUsers(crontab.users, process.env);
+    await crontab.flushDatabaseWrites();
     crontab.audit({ type: 'user_migration', operation: 'import_environment_users', actor: 'local-cli', backup, ...result });
     console.log(`Verified backup created: ${backup}`);
     console.log(`User migration complete: ${result.imported} imported, ${result.existing} already present.`);
@@ -40,6 +41,7 @@ async function run(command, args = process.argv.slice(3)) {
     const user = crontab.users.recoverAdministrator({
       id: crypto.randomUUID(), username, passwordHash, actor: 'cli-recovery',
     });
+    await crontab.flushDatabaseWrites();
     crontab.audit({ type: 'user_admin_recovery', operation: 'recover_admin', userId: user.id, username, backup, actor: 'cli-recovery' });
     console.log(`Verified backup created: ${backup}`);
     console.log(`Administrator access recovered for ${username}.`);

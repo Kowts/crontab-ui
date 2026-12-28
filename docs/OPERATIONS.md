@@ -8,6 +8,7 @@ a native installation.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `BASIC_AUTH_USERS_JSON`, `AUTHZ_ROLE_MAP_JSON`, `CSRF_SECRET` | required | Authentication, roles, CSRF (secret ≥ 32 chars) |
+| `AUTH_SESSION_SECRET` | optional | Session-signing secret; if set, must contain at least 32 characters |
 | `AUTH_PROVIDER` | `env` | `env` keeps legacy credentials; use `sqlite` only after CLI migration and admin verification |
 | `TRUSTED_PROXY` / `SSL_CERT`+`SSL_KEY` | none | One is required in production unless `ALLOW_HTTP=true` |
 | `COMMAND_TIMEOUT_MS` | `300000` | Task timeout; `0` disables it |
@@ -183,41 +184,6 @@ sudo mv /opt/crontab-ui-data/database.json \
 sudo systemctl start crontab-ui
 curl --fail --silent http://127.0.0.1:8509/healthz
 ```
-
-## PostgreSQL database
-
-SQLite is the default database. PostgreSQL can be prepared and migrated from
-the administrator database settings page, but the active engine changes only
-after an application restart.
-
-The page allows:
-
-- testing the PostgreSQL connection;
-- migrating SQLite data;
-- saving the pending configuration;
-- showing whether a restart is required.
-
-The password is never returned by the settings API. Leave it blank while saving
-non-secret changes to keep the existing password.
-
-Docker validation:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.postgresql.yml up -d
-```
-
-The PostgreSQL service and application share the internal Docker network. The
-PostgreSQL port is not published to the host.
-
-Run the integration test:
-
-```bash
-npm run test:docker-postgresql
-```
-
-The script starts a temporary PostgreSQL, runs the integration tests and removes
-the volume. PostgreSQL real integration is not available on Windows-only
-stations without Docker Linux or an external PostgreSQL test server.
 
 ## Process dependencies
 

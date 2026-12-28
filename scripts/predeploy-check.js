@@ -3,6 +3,7 @@
 // Validates the deployment environment before the service starts or is upgraded.
 // Usage: node scripts/predeploy-check.js   (reads the process environment)
 const { validateProductionTransport } = require('../config/transport');
+const { resolvedActiveDatabaseConfig } = require('../config/database');
 const path = require('path');
 const Database = require('better-sqlite3');
 
@@ -16,6 +17,11 @@ function check(name, fn) {
     problems.push(`${name}: ${error.message}`);
   }
 }
+
+check('DATABASE_ENGINE', () => {
+  const dbDirectory = env.CRON_DB_PATH || path.join(__dirname, '..', 'crontabs');
+  resolvedActiveDatabaseConfig(dbDirectory);
+});
 
 check('AUTH_PROVIDER', () => {
   const provider = env.AUTH_PROVIDER || 'env';
@@ -32,6 +38,8 @@ check('AUTH_PROVIDER', () => {
   }
 
   const dbDirectory = env.CRON_DB_PATH || path.join(__dirname, '..', 'crontabs');
+  const databaseConfig = resolvedActiveDatabaseConfig(dbDirectory);
+  if (databaseConfig.engine === 'postgresql') return;
   const filename = path.join(dbDirectory, 'crontab.db');
   const database = new Database(filename, { readonly: true, fileMustExist: true });
   try {
@@ -46,6 +54,12 @@ check('AUTH_PROVIDER', () => {
 
 check('CSRF_SECRET', () => {
   if (!env.CSRF_SECRET || env.CSRF_SECRET.length < 32) throw new Error('must be at least 32 characters');
+});
+
+check('AUTH_SESSION_SECRET', () => {
+  if (env.AUTH_SESSION_SECRET !== undefined && env.AUTH_SESSION_SECRET.length < 32) {
+    throw new Error('must be at least 32 characters');
+  }
 });
 
 check('transport', () => validateProductionTransport({

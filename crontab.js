@@ -215,6 +215,11 @@ exports.initialiseDatabase = () => {
   return Promise.resolve();
 };
 
+exports.flushDatabaseWrites = () => {
+  if (typeof db.flushWrites === 'function') return db.flushWrites();
+  return Promise.resolve();
+};
+
 exports.exportConfiguration = (destination) => db.exportConfigurationSnapshot(destination);
 
 exports.listExecutionTargets = () => db.listExecutionTargets();
@@ -614,6 +619,15 @@ function reevaluateDependents(sourceJobId) {
         }, { trigger: 'dependency', sourceJobId });
       }
     }
+  } catch (error) {
+    audit({
+      type: 'dependency',
+      operation: 'reevaluate',
+      sourceJobId,
+      status: 'failed',
+      errorCode: error.code || 'DEPENDENCY_REEVALUATION_FAILED',
+      error: error.message,
+    });
   } finally {
     dependencyPropagationInProgress.delete(sourceJobId);
   }
@@ -715,7 +729,7 @@ exports.users = {
   countActiveAdministrators: () => db.countActiveAdministrators(),
   createAuthenticatedSession: (userId, session) => db.createAuthenticatedUserSession(userId, session),
   create: (user) => db.createUser(user),
-  update: (id, revision, changes) => db.updateUser(id, revision, changes),
+  update: (id, revision, changes, actor = null) => db.updateUser(id, revision, changes, actor),
   recordLogin: (id, at) => db.recordUserLogin(id, at),
   import: (rows) => db.importUsers(rows),
   recoverAdministrator: (user) => db.recoverAdministrator(user),
