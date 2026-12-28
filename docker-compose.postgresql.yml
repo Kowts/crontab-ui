@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DATABASE:-crontab_ui}
+      POSTGRES_USER: ${POSTGRES_USER:-crontab_ui}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD}
+    volumes:
+      - crontab-postgresql:/var/lib/postgresql/data
+    networks:
+      - crontab-ui-internal
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-crontab_ui} -d ${POSTGRES_DATABASE:-crontab_ui}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  crontab-ui:
+    environment:
+      DATABASE_ENGINE: postgresql
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DATABASE: ${POSTGRES_DATABASE:-crontab_ui}
+      POSTGRES_USER: ${POSTGRES_USER:-crontab_ui}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD}
+      POSTGRES_SSL_MODE: disable
+      POSTGRES_SCHEMA: ${POSTGRES_SCHEMA:-crontab_ui}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  crontab-postgresql:

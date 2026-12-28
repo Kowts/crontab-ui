@@ -5,7 +5,9 @@ const crontab = require('./crontab');
 const { validateProductionPrivileges } = require('./config/privileges');
 const { validateFilePermissions } = require('./config/file-permissions');
 const { startWatchdog } = require('./lib/alerting');
-const { resolvedActiveDatabaseConfig } = require('./config/database');
+function activeDatabaseEngine() {
+  return process.env.DATABASE_ENGINE === 'postgresql' ? 'postgresql' : 'sqlite';
+}
 
 // Rejeita configurações inseguras antes de expôr o serviço.
 validateProductionPrivileges({ nodeEnv: process.env.NODE_ENV });
@@ -13,7 +15,7 @@ validateFilePermissions({
   nodeEnv: process.env.NODE_ENV,
   dbFolder: crontab.db_folder,
   logFolder: crontab.log_folder,
-  dbFile: resolvedActiveDatabaseConfig(crontab.db_folder).engine === 'postgresql'
+  dbFile: activeDatabaseEngine() === 'postgresql'
     ? null
     : crontab.crontab_db_file,
 });
@@ -53,8 +55,20 @@ function startApplication() {
   process.once('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-async function bootstrap() {
-  await crontab.initialiseDatabase();
+function bootstrap() {
+  let initialisation = null;
+  if (typeof crontab.initialiseDatabase === 'function') initialisation = crontab.initialiseDatabase();
+  if (initialisation && typeof initialisation.then === 'function') {
+    initialisation.then(startAfterInitialisation).catch((error) => {
+      console.error(`Database refused to start: ${error.message}`);
+      process.exit(1);
+    });
+  } else {
+    startAfterInitialisation();
+  }
+}
+
+async function startAfterInitialisation() {
   if (process.env.ENABLE_NATIVE_DISPATCH === 'true') {
     try {
       nativeDispatcher = await require('./lib/native-dispatch').startNativeDispatcher(crontab);
@@ -68,7 +82,4 @@ async function bootstrap() {
   }
 }
 
-bootstrap().catch((error) => {
-  console.error(`Database refused to start: ${error.message}`);
-  process.exit(1);
-});
+bootstrap();

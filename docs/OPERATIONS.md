@@ -104,6 +104,50 @@ Creation and editing reject a missing or empty code. Import and restore remain
 compatible with older records that do not contain the field, but re-saving or
 restored configuration with the UI requires assignment of a code.
 
+## PostgreSQL database
+
+SQLite remains the default database. PostgreSQL is enabled explicitly with the
+`DATABASE_ENGINE=postgresql` setting or by restoring a saved PostgreSQL
+configuration and restarting.
+
+Required settings:
+
+| Variable | Purpose |
+| --- | --- |
+| `POSTGRES_HOST` | PostgreSQL server |
+| `POSTGRES_PORT` | TCP port, default `5432` |
+| `POSTGRES_DATABASE` | PostgreSQL database |
+| `POSTGRES_USER` | Dedicated application user |
+| `POSTGRES_PASSWORD` | Secret password |
+| `POSTGRES_SSL_MODE` | `disable`, `prefer`, `require` or `verify-full` |
+| `POSTGRES_SCHEMA` | Dedicated schema, default `crontab_ui` |
+
+The password is never returned by the settings API. Leave it blank when saving
+a configuration that already has a password and only the non-secret fields are
+changing.
+
+The **Test**, **Migrate** and **Save** actions are administrator-only:
+
+1. Test confirms the PostgreSQL connection.
+2. Migrate creates the dedicated schema and copies data from SQLite.
+3. Save records the pending configuration.
+4. Restart the application for the pending engine to become active.
+
+The migration is repeatable and skips conflicting records. It copies jobs,
+executions, manual runs, alerts, sessions, users, environments and validations.
+PostgreSQL sequences are adjusted after the copy. Back up SQLite before migration.
+The active engine never falls back silently to SQLite.
+
+For Docker Compose, use:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.postgresql.yml up -d
+```
+
+PostgreSQL then runs in the private Compose network. Do not expose the database
+port to untrusted networks. Keep `POSTGRES_PASSWORD` in a secret file or process
+environment, never in Git.
+
 ## Process dependencies
 
 Configure dependencies in the task editor. Every dependency must reference another

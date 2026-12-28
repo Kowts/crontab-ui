@@ -469,7 +469,7 @@ table(
         ["Código do projecto", "Kowts/crontab-ui"],
         ["Área", "Operações, Manutenção e Automação"],
         ["Versão do projecto", "0.8.0 / dependências na próxima versão"],
-        ["Versão da documentação", "1.5"],
+        ["Versão da documentação", "1.7"],
         ["Data", "26 de Dezembro de 2026"],
         ["Classificação", "Uso Interno"],
     ],
@@ -494,6 +494,8 @@ table(
         ["1.3", "27-12-2026", "Equipa de desenvolvimento", "Adição do process_code obrigatório às tarefas criadas/editadas, API e formulários; compatibilidade na importação/restauro."],
         ["1.4", "27-12-2026", "Equipa de desenvolvimento", "Actualização das capturas da lista, formulário e painel de execução para mostrar o process_code."],
         ["1.5", "27-12-2026", "Equipa de desenvolvimento", "Reposicionamento dos códigos nas capturas e instruções reproduzíveis para regenerar a documentação."],
+        ["1.6", "27-12-2026", "Equipa de desenvolvimento", "Regra final de process_code obrigatório na criação/edição e compatibilidade na importação/restauro."],
+        ["1.7", "28-12-2026", "Equipa de desenvolvimento", "Suporte opcional a PostgreSQL, configuração pendente, migração controlada e perfil Docker dedicado."],
         ["1.6", "27-12-2026", "Equipa de desenvolvimento", "Regra final de process_code obrigatório na criação/edição e compatibilidade explícita de importação/restauro."],
     ],
 )
@@ -886,6 +888,24 @@ table(
         ["Ambiente desconhecido", "Importação estruturada é rejeitada."],
         ["Dependência desconhecida", "Gráfico não pode ser restaurado/importado."],
         ["Ciclo", "Restauro é rejeitado pela validação do gráfico."],
+    ],
+)
+
+heading("10.5 PostgreSQL opcional", 2)
+paragraph(
+    "O PostgreSQL pode substituir o SQLite após teste, migração e reinício. SQLite continua a ser o motor por omissão "
+    "e o motor activo não muda só por guardar uma configuração."
+)
+table(
+    ["Componente", "Comportamento"],
+    [
+        ["Configuração activa", "Lida no arranque pelas variáveis do processo."],
+        ["Configuração pendente", "Guardada no volume e apresentada na página de base de dados."],
+        ["Testar", "Abre uma ligação curta e mostra a versão do servidor."],
+        ["Migrar", "Cria o schema, copia dados e acerta as sequências."],
+        ["Guardar", "Testa novamente e grava a configuração para o reinício seguinte."],
+        ["Password", "Nunca devolvida pela API; enviada apenas ao testar, migrar ou guardar."],
+        ["Arranque", "Falha fechado se PostgreSQL foi configurado mas não está acessível."],
     ],
 )
 
