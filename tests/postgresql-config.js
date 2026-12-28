@@ -90,6 +90,13 @@ describe('PostgreSQL database configuration', () => {
     expect(response.body.active).not.toHaveProperty('postgresPassword');
   });
 
+  it('renders the database settings page for an administrator view', async () => {
+    const client = supertest(app);
+    const response = await client.get('/database-settings').expect(200);
+    expect(response.text).toContain('database-engine');
+    expect(response.text).toContain('database-test');
+  });
+
   it('creates a dedicated PostgreSQL schema with required tables', () => {
     const sql = schemaSql('crontab_ui');
     expect(sql).toContain('CREATE SCHEMA IF NOT EXISTS "crontab_ui"');

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="<%= locale === 'pt' ? 'pt-PT' : 'en' %>">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= t('databaseSettings') %> — Crontab UI</title>
+<link rel="icon" href="<%= JSON.parse(routes).root %>images/crontab-ui.svg" type="image/svg+xml">
+<script src="<%= JSON.parse(routes).root %>js/theme.js"></script>
+<link href="<%= JSON.parse(routes).root %>css/bootstrap.min.css" rel="stylesheet">
+<link href="<%= JSON.parse(routes).root %>css/bootstrap-icons.min.css" rel="stylesheet">
+<link href="<%= JSON.parse(routes).root %>css/app.css" rel="stylesheet">
+<script src="<%= JSON.parse(routes).root %>js/jquery.min.js"></script>
+<script src="<%= JSON.parse(routes).root %>js/bootstrap.bundle.min.js"></script>
+<script defer src="<%= JSON.parse(routes).root %>js/database-settings.js"></script>
+<script id="routes-state" type="application/json"><%- routes %></script>
+<script id="i18n-state" type="application/json"><%- messages %></script>
+</head>
+<body class="app-body">
+<%- include('navbar.ejs') -%>
+<main class="app-shell">
+  <div class="breadcrumb-lite"><%= t('administration') %> <span>/</span> <%= t('databaseSettings') %></div>
+  <header class="page-heading">
+    <div>
+      <h1><%= t('databaseSettings') %></h1>
+      <p><%= t('databaseSettingsDescription') %></p>
+    </div>
+  </header>
+
+  <section class="app-card" aria-labelledby="database-engine-heading">
+    <div class="card-heading">
+      <h2 id="database-engine-heading"><%= t('databaseEngine') %></h2>
+    </div>
+    <div class="card-body-app">
+      <div id="database-status" class="alert alert-info d-none" role="status" aria-live="polite"></div>
+      <div id="database-error" class="alert alert-danger d-none" role="alert"></div>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label" for="database-engine"><%= t('databaseEngine') %></label>
+          <select class="form-select" id="database-engine">
+            <option value="sqlite">SQLite</option>
+            <option value="postgresql">PostgreSQL</option>
+          </select>
+        </div>
+        <div class="col-md-8" id="sqlite-fields">
+          <label class="form-label" for="sqlite-path"><%= t('sqliteDatabasePath') %></label>
+          <input class="form-control font-monospace" id="sqlite-path" autocomplete="off">
+        </div>
+      </div>
+      <div id="postgresql-fields" class="row g-3 mt-1 d-none">
+        <div class="col-md-6">
+          <label class="form-label" for="postgres-host"><%= t('postgresHost') %></label>
+          <input class="form-control" id="postgres-host" autocomplete="off">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="postgres-port"><%= t('postgresPort') %></label>
+          <input class="form-control" id="postgres-port" type="number" min="1" max="65535" value="5432">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="postgres-database"><%= t('postgresDatabase') %></label>
+          <input class="form-control" id="postgres-database" autocomplete="off">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="postgres-user"><%= t('postgresUser') %></label>
+          <input class="form-control" id="postgres-user" autocomplete="off">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="postgres-password"><%= t('postgresPassword') %></label>
+          <input class="form-control" id="postgres-password" type="password" autocomplete="new-password" placeholder="<%= t('postgresPasswordPlaceholder') %>">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="postgres-schema"><%= t('postgresSchema') %></label>
+          <input class="form-control font-monospace" id="postgres-schema" value="crontab_ui" autocomplete="off">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="postgres-ssl"><%= t('postgresSslMode') %></label>
+          <select class="form-select" id="postgres-ssl">
+            <option value="disable">disable</option>
+            <option value="prefer" selected>prefer</option>
+            <option value="require">require</option>
+            <option value="verify-full">verify-full</option>
+          </select>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-4">
+        <button type="button" class="btn btn-outline-secondary" id="database-test"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i><%= t('databaseTest') %></button>
+        <button type="button" class="btn btn-outline-primary" id="database-migrate"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i><%= t('databaseMigrate') %></button>
+        <button type="button" class="btn btn-primary" id="database-save"><i class="bi bi-save me-1" aria-hidden="true"></i><%= t('databaseSave') %></button>
+      </div>
+      <p class="form-text mb-0 mt-3"><%= t('databaseRestartHint') %></p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -507,6 +507,20 @@ app.get(routes.tasks_ui, requireRole('viewer'), (req, res) => {
   visibleJobs(req, (docs) => res.render('index', taskPageContext(req, res, docs, 'tasks')));
 });
 
+app.get(routes.database_settings_ui, requireRole('admin'), (req, res) => {
+  return res.render('database-settings', {
+    routes: serializeForHtml(routes),
+    backups: crontab.get_backup_names(),
+    currentRole: 'admin',
+    authProvider: app.locals.authProvider,
+    currentPage: 'database',
+    authEnabled: app.locals.authEnabled,
+    csrfToken: req.csrfToken || '',
+    locale: res.locals.locale,
+    messages: serializeForHtml(dictionaries[res.locals.locale]),
+  });
+});
+
 app.get(routes.calendar_ui, requireRole('viewer'), (req, res) => {
   const start = weekStart(req.query.date);
   if (!start) return res.status(400).send('Invalid calendar date');
@@ -745,7 +759,13 @@ app.post(`${routes.database_settings}/test`, requireRole('admin'), auditOperatio
 app.post(`${routes.database_settings}/save`, requireRole('admin'), auditOperation('save_database_config', () => ({ type: 'database' })), (req, res) => {
   let config;
   try {
-    config = normaliseDatabaseConfig(req.body, crontab.db_folder);
+    const payload = { ...req.body };
+    if (!payload.postgresPassword) {
+      const saved = readSavedDatabaseConfig(crontab.db_folder);
+      const active = configuredDatabaseConfig(crontab.db_folder);
+      payload.postgresPassword = saved?.postgresPassword || active.postgresPassword || '';
+    }
+    config = normaliseDatabaseConfig(payload, crontab.db_folder);
   } catch (error) {
     return res.status(error.statusCode || 422).json({ message: error.message, code: error.code });
   }

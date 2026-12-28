@@ -38,6 +38,7 @@ const routes = {
   execution_environments: '/api/execution-environments',
   tasks: '/api/tasks',
   database_settings: '/api/settings/database',
+  database_settings_ui: '/database-settings',
   locale: '/locale',
   login: '/login',
   logout: '/logout',
