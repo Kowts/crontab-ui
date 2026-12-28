@@ -58,6 +58,7 @@ const {
   writeSavedDatabaseConfig,
 } = require('./config/database');
 const { testPostgreSqlConnection } = require('./lib/postgresql');
+const { migrateSqliteToPostgreSql } = require('./lib/postgresql-migration');
 
 dayjs.extend(relativeTime);
 
@@ -777,14 +778,27 @@ app.post(`${routes.database_settings}/migrate`, requireRole('admin'), auditOpera
   if (config.engine !== 'postgresql') {
     return res.status(422).json({ message: 'PostgreSQL must be selected for migration', code: 'DATABASE_ENGINE_INVALID' });
   }
-  testPostgreSqlConnection(config).then((connection) => {
-    res.status(202).json({
-      ok: true,
-      message: 'PostgreSQL connection verified; migration service is ready.',
-      connection,
-      migrated: false,
-      nextStep: 'Run the migration phase implementation.',
-    });
+  testPostgreSqlConnection(config).then(async (connection) => {
+    try {
+      const migration = await migrateSqliteToPostgreSql({
+        sqliteFile: crontab.crontab_db_file,
+        config,
+      });
+      return res.status(202).json({
+        ok: true,
+        message: 'SQLite data migrated to PostgreSQL.',
+        connection,
+        migrated: true,
+        schema: migration.schema,
+        counts: migration.counts,
+      });
+    } catch (error) {
+      return res.status(error.statusCode || 502).json({
+        ok: false,
+        message: error.message,
+        code: error.code,
+      });
+    }
   }).catch((error) => {
     res.status(error.statusCode || 502).json({ ok: false, message: error.message, code: error.code, detail: error.detail });
   });

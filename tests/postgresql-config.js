@@ -26,6 +26,7 @@ const {
 } = require('../config/database');
 const { createApp } = require('../app');
 const app = createApp();
+const { schemaSql } = require('../lib/postgresql-migration');
 const crontab = require('../crontab');
 
 describe('PostgreSQL database configuration', () => {
@@ -87,6 +88,15 @@ describe('PostgreSQL database configuration', () => {
     const response = await client.get('/api/settings/database').expect(200);
     expect(response.body.active.engine).toBe('sqlite');
     expect(response.body.active).not.toHaveProperty('postgresPassword');
+  });
+
+  it('creates a dedicated PostgreSQL schema with required tables', () => {
+    const sql = schemaSql('crontab_ui');
+    expect(sql).toContain('CREATE SCHEMA IF NOT EXISTS "crontab_ui"');
+    expect(sql).toContain('"crontab_ui"."jobs"');
+    expect(sql).toContain('"crontab_ui"."executions"');
+    expect(sql).toContain('"crontab_ui"."users"');
+    expect(sql).toContain('process_code TEXT');
   });
 });
 
