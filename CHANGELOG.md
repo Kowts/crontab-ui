@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Optional PostgreSQL configuration, migration service, runtime adapter and Docker profile. SQLite remains the default and PostgreSQL activation requires restart.
 - Optional PostgreSQL configuration, migration service and runtime adapter. SQLite remains the default; PostgreSQL uses a dedicated schema and fail-closed startup.
 - PostgreSQL support specification and implementation plan, with SQLite fallback, controlled migration, dedicated schema, real-link testing and fail-closed startup.
 - Mandatory `process_code` on scheduled-task creation and editing, with server-side validation, uniqueness and API exposure. Internal task IDs remain unchanged; existing imports/restores keep compatibility when the code is omitted.

@@ -20,6 +20,7 @@ Este fork estende a interface visual original de gestão de crontab com controlo
 - `process_code` obrigatório na criação e edição das tarefas para identificação conjunta pela Automation Hub, sem substituir o ID interno da tarefa.
 - Suporte opcional a PostgreSQL com migração controlada, schema dedicado e configuração pendente até reiniciar.
 - Validação rigorosa de payloads de tarefas, expressões cron, variáveis de ambiente, importações e pedidos de recuperação.
+- Suporte opcional a PostgreSQL com SQLite por omissão, página administrativa, migração repetível e perfil Docker dedicado.
 - Perfis SMTP exclusivos do servidor: os registos das tarefas guardam apenas `profileId` e política de envio, nunca credenciais de correio.
 - Alerta de falha por tarefa após N falhas consecutivas, com intervalo entre alertas e reinício quando uma execução tem sucesso, para que uma má tarde não se torne cem emails nem uma falha transitória se torne um alerta.
 - Painel de execução por tarefa com histórico retido: última execução, duração, código de saída, última execução com sucesso, próxima execução agendada e falhas consecutivas, sem abrir um log por tarefa.

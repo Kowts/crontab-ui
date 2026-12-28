@@ -4,6 +4,8 @@
 
 ### Highlights
 
+- Optional PostgreSQL support with controlled SQLite migration, dedicated
+  schema, active/pending database configuration and Docker Compose profile.
 - Optional PostgreSQL support with controlled migration, dedicated schema,
   active/pending configuration, connection test and fail-closed startup.
 - Executor tasks can depend on the latest eligible result of other Executor tasks.

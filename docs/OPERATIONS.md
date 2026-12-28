@@ -148,6 +148,41 @@ PostgreSQL then runs in the private Compose network. Do not expose the database
 port to untrusted networks. Keep `POSTGRES_PASSWORD` in a secret file or process
 environment, never in Git.
 
+## PostgreSQL database
+
+SQLite is the default database. PostgreSQL can be prepared and migrated from
+the administrator database settings page, but the active engine changes only
+after an application restart.
+
+The page allows:
+
+- testing the PostgreSQL connection;
+- migrating SQLite data;
+- saving the pending configuration;
+- showing whether a restart is required.
+
+The password is never returned by the settings API. Leave it blank while saving
+non-secret changes to keep the existing password.
+
+Docker validation:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.postgresql.yml up -d
+```
+
+The PostgreSQL service and application share the internal Docker network. The
+PostgreSQL port is not published to the host.
+
+Run the integration test:
+
+```bash
+npm run test:docker-postgresql
+```
+
+The script starts a temporary PostgreSQL, runs the integration tests and removes
+the volume. PostgreSQL real integration is not available on Windows-only
+stations without Docker Linux or an external PostgreSQL test server.
+
 ## Process dependencies
 
 Configure dependencies in the task editor. Every dependency must reference another
