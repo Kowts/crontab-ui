@@ -62,7 +62,7 @@ try {
     '--cap-drop', 'ALL', '--cap-add', 'SETUID', '--cap-add', 'SETGID', '--security-opt', 'no-new-privileges:true',
     '--env', 'BASIC_AUTH_USERS_JSON={"admin":"test-only"}',
     '--env', 'AUTHZ_ROLE_MAP_JSON={"admin":"admin"}',
-    '--env', 'CSRF_SECRET=test-only-csrf-secret',
+    '--env', 'CSRF_SECRET=test-only-csrf-secret-at-least-32-chars',
     '--env', 'TRUSTED_PROXY=127.0.0.1',
     '--env', `CRON_DB_PATH=${databasePath}`,
     '--env', 'COMMAND_TIMEOUT_MS=5000',
