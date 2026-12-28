@@ -26,6 +26,8 @@ const {
   readUsersFromFile,
   validateUserRecords,
 } = require('./lib/database');
+const { PostgreSqlDatastore } = require('./lib/postgresql-datastore');
+const { configuredDatabaseConfig } = require('./config/database');
 const { assertRunParametersSupported, validateStructuredTask } = require('./config/structured-tasks');
 const { resolveRunParameters, validateRunParameterDefinitions } = require('./config/run-parameters');
 const { validateEnvironmentPayload: validateExecutionEnvironmentPayload } = require('./config/execution-environments');
@@ -49,8 +51,13 @@ const auditFile = path.join(logFolder, 'operations.jsonl');
 const envFile = path.join(dbFolder, 'env.db');
 const crontabDbFile = path.join(dbFolder, 'crontab.db');
 
-const db = new SqliteDatastore({ filename: crontabDbFile });
-db.updateExecutionTargetHealth('native-local', process.env.CRON_IN_DOCKER === 'true' ? 'unavailable' : 'unknown', null, null);
+const databaseConfig = configuredDatabaseConfig(dbFolder);
+const db = databaseConfig.engine === 'postgresql'
+  ? new PostgreSqlDatastore({ config: databaseConfig })
+  : new SqliteDatastore({ filename: crontabDbFile });
+if (typeof db.updateExecutionTargetHealth === 'function') {
+  db.updateExecutionTargetHealth('native-local', process.env.CRON_IN_DOCKER === 'true' ? 'unavailable' : 'unknown', null, null);
+}
 
 // Every limit is read through config/limits.js. An unvalidated value was not hypothetical: a
 // non-numeric EXECUTION_HISTORY_PER_JOB reached SQLite as NULL, the retention query matched no
@@ -202,6 +209,11 @@ exports.env_file = envFile;
 exports.crontab_db_file = crontabDbFile;
 exports.apply_docker_crontab = applyDockerCrontab;
 exports.scheduler_reload_state_file = schedulerReloadStateFile;
+
+exports.initialiseDatabase = () => {
+  if (typeof db.initialise === 'function') return db.initialise();
+  return Promise.resolve();
+};
 
 exports.exportConfiguration = (destination) => db.exportConfigurationSnapshot(destination);
 

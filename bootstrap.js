@@ -5,6 +5,7 @@ const crontab = require('./crontab');
 const { validateProductionPrivileges } = require('./config/privileges');
 const { validateFilePermissions } = require('./config/file-permissions');
 const { startWatchdog } = require('./lib/alerting');
+const { configuredDatabaseConfig } = require('./config/database');
 
 // Rejeita configurações inseguras antes de expôr o serviço.
 validateProductionPrivileges({ nodeEnv: process.env.NODE_ENV });
@@ -12,7 +13,9 @@ validateFilePermissions({
   nodeEnv: process.env.NODE_ENV,
   dbFolder: crontab.db_folder,
   logFolder: crontab.log_folder,
-  dbFile: crontab.crontab_db_file,
+  dbFile: configuredDatabaseConfig(crontab.db_folder).engine === 'postgresql'
+    ? null
+    : crontab.crontab_db_file,
 });
 
 let nativeDispatcher = null;
@@ -50,13 +53,22 @@ function startApplication() {
   process.once('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-if (process.env.ENABLE_NATIVE_DISPATCH === 'true') {
-  require('./lib/native-dispatch').startNativeDispatcher(crontab)
-    .then((dispatcher) => { nativeDispatcher = dispatcher; startApplication(); })
-    .catch((error) => {
+async function bootstrap() {
+  await crontab.initialiseDatabase();
+  if (process.env.ENABLE_NATIVE_DISPATCH === 'true') {
+    try {
+      nativeDispatcher = await require('./lib/native-dispatch').startNativeDispatcher(crontab);
+      startApplication();
+    } catch (error) {
       console.error('Native dispatcher refused to start:', error.message);
       process.exit(1);
-    });
-} else {
-  startApplication();
+    }
+  } else {
+    startApplication();
+  }
 }
+
+bootstrap().catch((error) => {
+  console.error(`Database refused to start: ${error.message}`);
+  process.exit(1);
+});
