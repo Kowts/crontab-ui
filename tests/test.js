@@ -1251,6 +1251,14 @@ describe('Crontab UI', () => {
           operationId: 'dashboard-regression', jobId: 'dashboard-failing', trigger: 'scheduled',
           status: 'failed', startedAt: 20_500, completedAt: 20_600,
         });
+        datastore.createExecution({
+          operationId: 'dashboard-manual', jobId: 'dashboard-manual-only', trigger: 'manual',
+          status: 'completed', startedAt: 20_700, completedAt: 20_800,
+        });
+        datastore.createExecution({
+          operationId: 'dashboard-blocked', jobId: 'dashboard-blocked-only', trigger: 'manual',
+          status: 'blocked', startedAt: 20_900, completedAt: 20_900,
+        });
         expect(datastore.getExecutionDashboard(['dashboard-visible'], 10_000, 1)).toEqual({
           total: 2,
           completed: 1,
@@ -1261,11 +1269,12 @@ describe('Crontab UI', () => {
         expect(datastore.countConsecutiveFailuresByJob(
           ['dashboard-visible', 'dashboard-hidden', 'dashboard-failing'],
         )).toEqual({ 'dashboard-failing': 1 });
-        expect(datastore.listLatestScheduledExecutionsAfter(
-          ['dashboard-visible', 'dashboard-hidden'], 10_000,
+        expect(datastore.listLatestStartedExecutionsAfter(
+          ['dashboard-visible', 'dashboard-hidden', 'dashboard-manual-only', 'dashboard-blocked-only'], 10_000,
         )).toEqual({
           'dashboard-visible': expect.objectContaining({ operationId: 'dashboard-success' }),
           'dashboard-hidden': expect.objectContaining({ operationId: 'dashboard-hidden' }),
+          'dashboard-manual-only': expect.objectContaining({ operationId: 'dashboard-manual' }),
         });
       } finally {
         datastore.close();
@@ -1975,6 +1984,32 @@ describe('Crontab UI', () => {
       expect(tasks.text).toContain('Scheduled tasks');
       expect(tasks.text).toContain('id="jobs-heading"');
       expect(tasks.text).not.toContain('class="dashboard-section"');
+    });
+
+    it('removes a task from the daily missing-run list after a manual execution starts', async () => {
+      const job = await createJob('dashboard-manual-recovery', 'echo dashboard-manual-recovery');
+      const started = await new Promise((resolve, reject) => {
+        crontab.startManualRun(job._id, { actor: 'dashboard-tester' }, (error, run) => (
+          error ? reject(error) : resolve(run)
+        ));
+      });
+      for (let attempt = 0; attempt < 100 && crontab.getManualRun(started.operationId)?.status === 'running'; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      expect(crontab.getManualRun(started.operationId).status).toBe('completed');
+
+      const original = crontab.crontabs;
+      crontab.crontabs = (callback) => callback([job]);
+      try {
+        const dashboard = await request(app).get('/').expect(200);
+        const section = dashboard.text.match(
+          /<article class="dashboard-panel dashboard-not-run-today">[\s\S]*?<\/article>/,
+        )?.[0] || '';
+        expect(section).toContain('Every active task scheduled for today has started.');
+        expect(section).not.toContain(job.name);
+      } finally {
+        crontab.crontabs = original;
+      }
     });
 
     it('links dashboard task rows to the task list with an encoded name filter', async () => {

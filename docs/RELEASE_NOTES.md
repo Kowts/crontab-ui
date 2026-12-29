@@ -21,6 +21,8 @@
 - Tasks require a `process_code` when created or edited for cross-platform Automation Hub
   correlation. The code is shown in the task list, dashboard, calendar, execution
   history and notification emails while the internal task ID remains unchanged.
+- Started manual or dependency-triggered executions now clear the task from
+  "Scheduled without a run today"; blocked attempts remain visible.
 
 ### Upgrade notes
 

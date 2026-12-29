@@ -15,7 +15,7 @@ This fork extends the original visual crontab management interface with producti
 - Role-based access control (RBAC), task ownership, and server-enforced permissions for administrative operations.
 - An operational dashboard with scheduler health, 24-hour execution totals, success rate, priority tasks, upcoming runs, and recent activity, with detailed task management on a separate page.
 - A weekly calendar of expected runs for visible, active tasks whose current configuration is published, grouped by task and day in the server time zone.
-- A dedicated “Scheduled without a run today” view that distinguishes overdue tasks from schedules still due later, while excluding manual runs and `@reboot` tasks.
+- A dedicated “Scheduled without a run today” view that distinguishes overdue tasks from schedules still due later. Any started run counts, including manual and dependency-triggered runs; blocked attempts and `@reboot` tasks are excluded.
 - Typed parameters for manual runs of structured tasks, with server-side validation, argument previews, and recorded values in execution history.
 - Mandatory `process_code` on task creation and editing for cross-platform automation-hub identification, without replacing the internal task ID.
 - Strict validation for task payloads, cron expressions, environment variables, imports, and recovery requests.

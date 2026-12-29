@@ -390,7 +390,7 @@ function operationsDashboard(docs, isAdmin) {
   const jobNames = new Map(docs.map((job) => [job._id, job.name || job._id]));
   const jobProcessCodes = new Map(docs.map((job) => [job._id, job.process_code || null]));
   const failureCounts = crontab.countConsecutiveFailuresByJob(docs.map((job) => job._id));
-  const scheduledExecutionsToday = crontab.listLatestScheduledExecutionsAfter(
+  const startedExecutionsToday = crontab.listLatestStartedExecutionsAfter(
     docs.map((job) => job._id), dayStart,
   );
   const executionDashboard = crontab.getExecutionDashboard(
@@ -429,7 +429,7 @@ function operationsDashboard(docs, isAdmin) {
     })
     .slice(0, 5);
   const missingToday = docs
-    .filter((job) => !scheduledExecutionsToday[job._id])
+    .filter((job) => !startedExecutionsToday[job._id])
     .map((job) => {
       const schedule = crontab.getScheduledDayState(job, now);
       return schedule ? {

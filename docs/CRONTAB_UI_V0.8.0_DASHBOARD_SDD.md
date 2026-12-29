@@ -68,7 +68,7 @@ A página do dashboard apresenta, por esta ordem:
 
 Os templates `dashboard.ejs` e `index.ejs` não partilham as secções de conteúdo: a rota `/` não serializa `crontabs` para HTML nem inclui os modais e controlos de tarefas.
 
-Uma tarefa conta como executada hoje apenas quando tem uma execução com `trigger=scheduled` iniciada desde o início do dia local. Execuções manuais não satisfazem o agendamento. `@reboot`, tarefas pausadas e horários sem ocorrência no dia são excluídos.
+Uma tarefa conta como executada hoje quando tem uma execução que chegou a arrancar desde o início do dia local, independentemente da origem (`scheduled`, `manual` ou `dependency`) e do resultado. Execuções bloqueadas, que não arrancaram, não contam. `@reboot`, tarefas pausadas e horários sem ocorrência no dia são excluídos.
 
 O layout adapta-se de cinco colunas a uma coluna. Estados positivos, negativos e desconhecidos usam cor, texto e ícone, sem depender apenas da cor. A animação do indicador respeita `prefers-reduced-motion`.
 

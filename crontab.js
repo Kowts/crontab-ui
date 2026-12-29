@@ -1136,6 +1136,7 @@ exports.getExecutionPanel = (job) => ({
 exports.getLatestExecutions = () => db.listLatestExecutions();
 exports.getExecutionDashboard = (jobIds, since, limit) => db.getExecutionDashboard(jobIds, since, limit);
 exports.countConsecutiveFailuresByJob = (jobIds) => db.countConsecutiveFailuresByJob(jobIds);
+exports.listLatestStartedExecutionsAfter = (jobIds, since) => db.listLatestStartedExecutionsAfter(jobIds, since);
 exports.listLatestScheduledExecutionsAfter = (jobIds, since) => db.listLatestScheduledExecutionsAfter(jobIds, since);
 exports.getNextScheduledRun = nextScheduledRun;
 exports.getScheduledDayState = scheduledDayState;

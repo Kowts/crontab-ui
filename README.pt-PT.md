@@ -15,7 +15,7 @@ Este fork estende a interface visual original de gestão de crontab com controlo
 - Controlo de acesso por papéis (RBAC), propriedade das tarefas e permissões impostas pelo servidor para operações administrativas.
 - Um painel operacional com a saúde do agendador, totais de execução das últimas 24 horas, taxa de sucesso, tarefas prioritárias, próximas execuções e actividade recente, com a gestão detalhada numa página separada.
 - Um calendário semanal das execuções previstas das tarefas visíveis e activas cuja configuração actual está publicada, agrupadas por tarefa e dia no fuso horário do servidor.
-- Uma secção “Agendadas sem execução hoje” que distingue tarefas em atraso de horários ainda por ocorrer, excluindo execuções manuais e tarefas `@reboot`.
+- Uma secção “Agendadas sem execução hoje” que distingue tarefas em atraso de horários ainda por ocorrer. Qualquer execução que tenha arrancado conta, incluindo execuções manuais e por dependência; tentativas bloqueadas e tarefas `@reboot` são excluídas.
 - Parâmetros tipados para execuções manuais de tarefas estruturadas, com validação no servidor, pré-visualização dos argumentos e registo dos valores no histórico.
 - `process_code` obrigatório na criação e edição das tarefas para identificação conjunta pela Automation Hub, sem substituir o ID interno da tarefa.
 - Suporte opcional a PostgreSQL com migração controlada, schema dedicado e configuração pendente até reiniciar.
