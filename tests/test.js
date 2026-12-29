@@ -1049,6 +1049,8 @@ describe('Crontab UI', () => {
       expect(script).toContain('refreshTaskRunStates(mainTable)');
       expect(script).toContain("row.dataset.dependencyState !== 'blocked' && row.dataset.lastResult !== 'blocked'");
       expect(script).toContain('updateTaskRunState(jobId, run)');
+      expect(script).toContain("job.lastRun.trigger === 'manual'");
+      expect(script).toContain('trackManualRun(item.id, item.last_run.operationId');
     });
   });
 
@@ -2358,6 +2360,51 @@ describe('Crontab UI', () => {
       const now = Date.parse('Sun, 20 Dec 2026 01:27:48 GMT');
       expect(context.retryAfterDelayMs('Sun, 20 Dec 2026 01:28:08 GMT', now)).toBe(20000);
       expect(context.retryAfterDelayMs('not a date', now)).toBe(30000);
+    });
+
+    it('restores active manual run controls from server state and clears them on completion', () => {
+      let cancelButton = null;
+      const makeElement = () => ({
+        dataset: {},
+        children: [],
+        classList: { add() {}, remove() {} },
+        setAttribute() {},
+        addEventListener() {},
+        remove() { if (this === cancelButton) cancelButton = null; },
+        replaceChildren(...children) { this.children = children; },
+      });
+      const button = makeElement();
+      button.after = (created) => { cancelButton = created; };
+      button.parentNode = {
+        querySelector: () => cancelButton,
+      };
+      const context = {
+        document: {
+          addEventListener() {},
+          querySelector: () => button,
+          createElement: makeElement,
+        },
+      };
+      vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/script.js'), 'utf8'), context);
+      context.i18n = require('../config/i18n').dictionaries.en;
+      context.updateTaskRunButton('test-job', {
+        operationId: 'active-operation',
+        status: 'running',
+        trigger: 'manual',
+      });
+      expect(button.disabled).toBe(true);
+      expect(button.dataset.activeOperation).toBe('active-operation');
+      expect(cancelButton.dataset.cancelRunJob).toBe('test-job');
+      expect(cancelButton.dataset.operationId).toBe('active-operation');
+
+      context.updateTaskRunButton('test-job', {
+        operationId: 'active-operation',
+        status: 'completed',
+        trigger: 'manual',
+      });
+      expect(button.disabled).toBe(false);
+      expect(button.dataset.activeOperation).toBeUndefined();
+      expect(cancelButton).toBeNull();
     });
 
     it.each(['en', 'pt'])('presents an interrupted manual run as an error in %s', (locale) => {

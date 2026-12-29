@@ -3,6 +3,7 @@
 var crontabs = [];
 var routes = {};
 var i18n = {};
+var trackedManualRuns = {};
 
 function tr(key, values) {
   var text = i18n[key] || key;
@@ -77,6 +78,15 @@ function initPage() {
     if (!available.length) return;
     dependencies.push({ jobId: available[0]._id, condition: 'success', mode: 'before', validityMinutes: null });
     renderJobDependencies(dependencies);
+  });
+  crontabs.forEach(function(job) {
+    if (job.lastRun && job.lastRun.status === 'running' && job.lastRun.operationId) {
+      if (job.lastRun.trigger === 'manual') {
+        trackManualRun(job._id, job.lastRun.operationId, job.lastRun.startedAt);
+      } else {
+        updateTaskRunState(job._id, job.lastRun);
+      }
+    }
   });
   try {
     var pendingRun = JSON.parse(sessionStorage.getItem('crontab_ui_manual_run') || 'null');
@@ -576,6 +586,7 @@ function updateTaskRunState(jobId, run) {
   var row = document.querySelector('[data-job-row][data-id="' + jobId + '"]');
   if (!row) return;
   row.dataset.lastResult = lastResultForStatus(run && run.status);
+  updateTaskRunButton(jobId, run);
   var lastRunCell = row.cells && row.cells[5];
   if (lastRunCell) {
     if (run && Number.isFinite(Number(run.startedAt))) {
@@ -605,6 +616,10 @@ function refreshTaskRunStates(mainTable) {
     $.get(routes.tasks).done(function(result) {
       (result.items || []).forEach(function(item) {
         updateTaskRunState(item.id, item.last_run);
+        if (item.last_run && item.last_run.status === 'running'
+          && item.last_run.trigger === 'manual' && item.last_run.operationId) {
+          trackManualRun(item.id, item.last_run.operationId, item.last_run.startedAt);
+        }
         var row = document.querySelector('[data-job-row][data-id="' + item.id + '"]');
         if (!row) return;
         row.dataset.published = item.saved ? 'published' : 'local';
@@ -619,32 +634,58 @@ function refreshTaskRunStates(mainTable) {
   setTimeout(refresh, 15000);
 }
 
-function trackManualRun(jobId, operationId) {
-  updateTaskRunState(jobId, { operationId: operationId, jobId: jobId, status: 'running', startedAt: Date.now() });
-  if ($.fn && $.fn.dataTable && $.fn.dataTable.isDataTable('#main_table')) $('#main_table').DataTable().draw(false);
+function updateTaskRunButton(jobId, run) {
   var button = document.querySelector('[data-action="run"][data-id="' + jobId + '"]');
-  if (button) {
+  if (!button) return;
+  var active = run && (run.status === 'running' || run.status === 'pending');
+  var cancelButton = button.parentNode
+    && button.parentNode.querySelector('[data-cancel-run-job="' + jobId + '"]');
+  if (active) {
+    button.dataset.activeOperation = run.operationId || '';
     button.disabled = true;
     button.setAttribute('aria-label', tr('run'));
     button.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span class="visually-hidden">' + tr('run') + '</span>';
-  }
-  var cancelButton = null;
-  if (button && button.parentNode) {
+    if (run.trigger !== 'manual') {
+      if (cancelButton) cancelButton.remove();
+      return;
+    }
+    if (cancelButton && cancelButton.dataset.operationId === run.operationId) return;
+    if (cancelButton) cancelButton.remove();
     cancelButton = document.createElement('button');
     cancelButton.type = 'button';
     cancelButton.className = 'btn btn-sm btn-outline-danger ms-1';
+    cancelButton.dataset.cancelRunJob = jobId;
+    cancelButton.dataset.operationId = run.operationId;
     cancelButton.title = tr('stopExecution');
     cancelButton.setAttribute('aria-label', tr('stopExecution'));
     cancelButton.innerHTML = '<i class="bi bi-stop-fill" aria-hidden="true"></i><span class="visually-hidden">' + tr('cancel') + '</span>';
     cancelButton.addEventListener('click', function() {
       cancelButton.disabled = true;
-      $.post(routes.cancel_run, { operationId: operationId }).fail(function(response) {
+      $.post(routes.cancel_run, { operationId: run.operationId }).fail(function(response) {
         cancelButton.disabled = false;
         handleOperationFailure(response);
       });
     });
     button.after(cancelButton);
+    return;
   }
+  if (!button.dataset.activeOperation) return;
+  delete button.dataset.activeOperation;
+  button.disabled = false;
+  button.setAttribute('title', tr('runNow'));
+  button.setAttribute('aria-label', tr('runNow'));
+  setButtonIconAndLabel(button, 'bi-play-fill', tr('runNow'), tr('run'));
+  if (cancelButton) cancelButton.remove();
+}
+
+function trackManualRun(jobId, operationId, startedAt) {
+  if (trackedManualRuns[operationId]) return;
+  trackedManualRuns[operationId] = true;
+  updateTaskRunState(jobId, {
+    operationId: operationId, jobId: jobId, trigger: 'manual',
+    status: 'running', startedAt: startedAt || Date.now(),
+  });
+  if ($.fn && $.fn.dataTable && $.fn.dataTable.isDataTable('#main_table')) $('#main_table').DataTable().draw(false);
   try { sessionStorage.setItem('crontab_ui_manual_run', JSON.stringify({ jobId: jobId, operationId: operationId })); } catch (_error) { /* optional persistence */ }
   // Long runs back off so a single tab stays well inside the global request quota.
   var pollDelayMs = 1500;
@@ -668,6 +709,7 @@ function trackManualRun(jobId, operationId) {
   };
   var poll = function() {
     $.get(routes.run_status, { operationId: operationId }).done(function(run) {
+      run.trigger = run.trigger || 'manual';
       if (run.status === 'running') {
         scheduleNextPoll(pollDelayMs);
         pollDelayMs = Math.min(Math.round(pollDelayMs * 1.5), 15000);
@@ -675,13 +717,7 @@ function trackManualRun(jobId, operationId) {
       }
       updateTaskRunState(jobId, run);
       if ($.fn && $.fn.dataTable && $.fn.dataTable.isDataTable('#main_table')) $('#main_table').DataTable().draw(false);
-      if (button) {
-        button.disabled = false;
-        button.setAttribute('title', tr('runNow'));
-        button.setAttribute('aria-label', tr('runNow'));
-        setButtonIconAndLabel(button, 'bi-play-fill', tr('runNow'), tr('run'));
-      }
-      if (cancelButton) cancelButton.remove();
+      delete trackedManualRuns[operationId];
       try { sessionStorage.removeItem('crontab_ui_manual_run'); } catch (_error) { /* optional persistence */ }
       var auditOperationId = tr('auditOperationId', { operationId: operationId });
       var message = run.status === 'completed' ? tr('runSuccess', { auditOperationId: auditOperationId })
@@ -694,8 +730,8 @@ function trackManualRun(jobId, operationId) {
         scheduleNextPoll(retryAfterDelayMs(response.getResponseHeader && response.getResponseHeader('Retry-After')));
         return;
       }
-      if (button) button.disabled = false;
-      if (cancelButton) cancelButton.remove();
+      delete trackedManualRuns[operationId];
+      updateTaskRunButton(jobId, null);
       if (response && response.status === 404) {
         // A execução manual já foi podada (retenção de 24h / máximo 10 concluídas)
         // e não existe mais no datastore. Limpa o estado pendente silenciosamente

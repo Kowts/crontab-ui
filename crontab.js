@@ -836,7 +836,7 @@ exports.runjob = (_id, auditContext = {}, callback = () => {}, dispatchOptions =
 
     const startedAt = Date.now();
     try {
-      activeRunStore.start({ operationId, jobId: _id, startedAt });
+      activeRunStore.start({ operationId, jobId: _id, trigger, startedAt });
     } catch (trackingError) {
       audit({
         operationId, type: 'execution_state', jobId: _id, status: 'failed',
