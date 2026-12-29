@@ -26,6 +26,9 @@
   other failures.
 - Operators can run a task directly from "Scheduled without a run today" when they have
   execution permission, using the same confirmations and parameter/dependency safeguards.
+- Tasks blocked by unmet dependencies remain visible with the exact blocking reason, so
+  a scheduled attempt that never produced process logs is distinguishable from a missed
+  scheduler occurrence.
 - Started manual or dependency-triggered executions now clear the task from
   "Scheduled without a run today"; blocked attempts remain visible.
 

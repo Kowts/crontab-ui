@@ -93,7 +93,7 @@
               <li>
                 <a class="dashboard-task-link" href="<%= taskFilterUrl(item.id, item.name) %>">
                   <span class="dashboard-task-dot <%= item.consecutiveFailures ? 'is-failed' : 'is-muted' %>" aria-hidden="true"></span>
-                  <div><strong><%= item.name %></strong><% if (item.processCode) { %><code class="dashboard-process-code"><%= item.processCode %></code><% } %><span><%= item.consecutiveFailures ? t('dashboardFailedRuns', { count: item.consecutiveFailures }) : item.lastRun ? t(item.lastRun.status === 'interrupted' ? 'dashboardLatestInterrupted' : 'dashboardLatestFailure') : t('dashboardNeverRun') %></span></div>
+                  <div><strong><%= item.name %></strong><% if (item.processCode) { %><code class="dashboard-process-code"><%= item.processCode %></code><% } %><span><%= item.blockedReason ? t('dependencyBlockedReason', { reason: item.blockedReason.message || item.blockedReason.code }) : item.consecutiveFailures ? t('dashboardFailedRuns', { count: item.consecutiveFailures }) : item.lastRun ? t(item.lastRun.status === 'interrupted' ? 'dashboardLatestInterrupted' : 'dashboardLatestFailure') : t('dashboardNeverRun') %></span></div>
                   <% if (item.lastRun) { %><time datetime="<%= new Date(item.lastRun.completedAt).toISOString() %>"><%= dayjs(new Date(item.lastRun.completedAt)).fromNow() %></time><% } %>
                 </a>
               </li>
@@ -130,13 +130,13 @@
       <% if (overview.notRunToday.length) { %>
         <ol class="dashboard-task-list dashboard-not-run-list">
           <% overview.notRunToday.forEach(function(item) { %>
-            <li class="<%= item.overdue ? 'is-overdue' : 'is-pending' %>">
+            <li class="<%= item.blockedReason ? 'is-blocked' : item.overdue ? 'is-overdue' : 'is-pending' %>">
               <a class="dashboard-task-link" href="<%= taskFilterUrl(item.id, item.name) %>">
-                <span class="dashboard-task-dot <%= item.overdue ? 'is-overdue' : 'is-pending' %>" aria-hidden="true"></span>
+                <span class="dashboard-task-dot <%= item.blockedReason ? 'is-blocked' : item.overdue ? 'is-overdue' : 'is-pending' %>" aria-hidden="true"></span>
                 <div>
                   <strong><%= item.name %></strong>
                   <% if (item.processCode) { %><code class="dashboard-process-code"><%= item.processCode %></code><% } %>
-                  <span><%= t(item.overdue ? 'dashboardScheduledOverdue' : 'dashboardScheduledPending', { time: dayjs(item.scheduledAt).format('HH:mm') }) %></span>
+                  <span><% if (item.blockedReason) { %><%= t('dependencyBlockedReason', { reason: item.blockedReason.message || item.blockedReason.code }) %><% } else { %><%= t(item.overdue ? 'dashboardScheduledOverdue' : 'dashboardScheduledPending', { time: dayjs(item.scheduledAt).format('HH:mm') }) %><% } %></span>
                 </div>
                 <time datetime="<%= item.scheduledAt %>"><%= dayjs(item.scheduledAt).fromNow() %></time>
               </a>

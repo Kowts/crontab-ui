@@ -70,6 +70,10 @@ As tarefas da secção “agendadas sem execução hoje” expõem uma acção *
 utilizadores autorizados. A acção reutiliza confirmação, dependências, parâmetros tipados,
 auditoria e estado activo usados na página de tarefas, sem duplicar lógica de execução.
 
+Uma tentativa bloqueada por dependências continua na secção porque o comando não arrancou, mas
+é apresentada com a razão exacta do bloqueio. Isto distingue um horário realmente perdido de uma
+execução que o agendador tentou e recusou antes de criar logs do processo.
+
 Os templates `dashboard.ejs` e `index.ejs` não partilham as secções de gestão de tarefas. A
 rota `/` serializa apenas os dados já autorizados das tarefas necessários ao dashboard e reutiliza
 os modais de execução, sem apresentar o editor ou os controlos administrativos de `/tasks`.

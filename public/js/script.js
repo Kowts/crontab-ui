@@ -583,10 +583,10 @@ function lastResultForStatus(status) {
 function updateTaskRunState(jobId, run) {
   var job = crontabs.find(function(item) { return item._id === jobId; });
   if (job) job.lastRun = run || null;
+  updateTaskRunButton(jobId, run);
   var row = document.querySelector('[data-job-row][data-id="' + jobId + '"]');
   if (!row) return;
   row.dataset.lastResult = lastResultForStatus(run && run.status);
-  updateTaskRunButton(jobId, run);
   var lastRunCell = row.cells && row.cells[5];
   if (lastRunCell) {
     if (run && Number.isFinite(Number(run.startedAt))) {

@@ -1179,6 +1179,7 @@ function listActiveRuns(jobIds) {
 }
 exports.listActiveRuns = listActiveRuns;
 exports.listLatestStartedExecutionsAfter = (jobIds, since) => db.listLatestStartedExecutionsAfter(jobIds, since);
+exports.listLatestExecutionAttemptsAfter = (jobIds, since) => db.listLatestExecutionAttemptsAfter(jobIds, since);
 exports.listLatestScheduledExecutionsAfter = (jobIds, since) => db.listLatestScheduledExecutionsAfter(jobIds, since);
 exports.getNextScheduledRun = nextScheduledRun;
 exports.getScheduledDayState = scheduledDayState;

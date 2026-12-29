@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Dashboard tasks blocked by unmet dependencies now explain the scheduler did attempt the task and show the blocking reason instead of appearing silently stuck in “Scheduled without a run today”.
 - PostgreSQL startup now validates required environment fields and quoted identifiers, and no longer falls back silently to SQLite when saved configuration is invalid.
 - PostgreSQL user/session persistence now matches SQLite parity for the last-administrator protection, password changes and session revocation.
 - Internal 500 error details are hidden in production, SQLite read failures are explicit during shutdown and database-predeploy validation now covers PostgreSQL.

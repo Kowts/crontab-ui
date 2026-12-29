@@ -1294,6 +1294,13 @@ describe('Crontab UI', () => {
           'dashboard-hidden': expect.objectContaining({ operationId: 'dashboard-hidden' }),
           'dashboard-manual-only': expect.objectContaining({ operationId: 'dashboard-manual' }),
         });
+        expect(datastore.listLatestExecutionAttemptsAfter(
+          ['dashboard-blocked-only'], 10_000,
+        )).toEqual({
+          'dashboard-blocked-only': expect.objectContaining({
+            operationId: 'dashboard-blocked', status: 'blocked',
+          }),
+        });
       } finally {
         datastore.close();
         fs.rmSync(file, { force: true });
@@ -2062,6 +2069,46 @@ describe('Crontab UI', () => {
       }
     });
 
+    it('explains dependency-blocked tasks that remain in the daily pending list', async () => {
+      const original = crontab.crontabs;
+      const originalLatest = crontab.listLatestExecutionAttemptsAfter;
+      const originalDependencyState = crontab.getDependencyState;
+      crontab.crontabs = (callback) => callback([{
+        _id: 'dashboard-blocked-task',
+        name: 'Blocked dashboard task',
+        command: 'echo blocked',
+        schedule: '0 1 * * *',
+        stopped: false,
+        saved: true,
+        permissions: { execute: true, write: true },
+        dependencyState: {
+          blocked: true,
+          reason: {
+            code: 'DEPENDENCY_NO_RESULT',
+            message: 'There is no eligible terminal result for the required task.',
+          },
+        },
+      }]);
+      crontab.listLatestExecutionAttemptsAfter = () => ({});
+      crontab.getDependencyState = () => ({
+        blocked: true,
+        reason: {
+          code: 'DEPENDENCY_NO_RESULT',
+          message: 'There is no eligible terminal result for the required task.',
+        },
+      });
+      try {
+        const dashboard = await request(app).get('/').expect(200);
+        expect(dashboard.text).toContain('Blocked dashboard task');
+        expect(dashboard.text).toContain('Blocked: There is no eligible terminal result for the required task.');
+        expect(dashboard.text).toContain('class="is-blocked"');
+      } finally {
+        crontab.crontabs = original;
+        crontab.listLatestExecutionAttemptsAfter = originalLatest;
+        crontab.getDependencyState = originalDependencyState;
+      }
+    });
+
     it('renders the weekly calendar and rejects invalid dates', async () => {
       const original = crontab.crontabs;
       crontab.crontabs = (callback) => callback([
@@ -2394,7 +2441,8 @@ describe('Crontab UI', () => {
       };
       vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/script.js'), 'utf8'), context);
       context.i18n = require('../config/i18n').dictionaries.en;
-      context.updateTaskRunButton('test-job', {
+      context.crontabs = [];
+      context.updateTaskRunState('test-job', {
         operationId: 'active-operation',
         status: 'running',
         trigger: 'manual',
@@ -2404,7 +2452,7 @@ describe('Crontab UI', () => {
       expect(cancelButton.dataset.cancelRunJob).toBe('test-job');
       expect(cancelButton.dataset.operationId).toBe('active-operation');
 
-      context.updateTaskRunButton('test-job', {
+      context.updateTaskRunState('test-job', {
         operationId: 'active-operation',
         status: 'completed',
         trigger: 'manual',

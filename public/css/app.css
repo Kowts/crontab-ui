@@ -132,9 +132,11 @@ body.app-body {
 .dashboard-task-dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--app-muted); }
 .dashboard-task-dot.is-failed { background: #d44555; box-shadow: 0 0 0 4px rgba(212,69,85,.1); }
 .dashboard-task-dot.is-overdue { background: #d44555; box-shadow: 0 0 0 4px rgba(212,69,85,.1); }
+.dashboard-task-dot.is-blocked { background: #a15c00; box-shadow: 0 0 0 4px rgba(161,92,0,.12); }
 .dashboard-task-dot.is-pending { background: #d18a09; box-shadow: 0 0 0 4px rgba(209,138,9,.1); }
 .dashboard-not-run-today { margin-bottom: 1rem; }
 .dashboard-not-run-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-right: 1.2rem; }
+.dashboard-not-run-list li.is-blocked { background: linear-gradient(90deg, rgba(161,92,0,.08), transparent 58%); }
 .dashboard-not-run-list li.is-overdue { background: linear-gradient(90deg, rgba(212,69,85,.045), transparent 55%); }
 .dashboard-not-run-list li.is-pending { background: linear-gradient(90deg, rgba(209,138,9,.045), transparent 55%); }
 .dashboard-not-run-list .dashboard-task-link { min-width: 0; }

@@ -257,6 +257,9 @@ describe('PostgreSQL datastore interface', () => {
     expect(store.listLatestStartedExecutionsAfter(['job-a', 'job-b'], 0)).toMatchObject({
       'job-a': expect.objectContaining({ operationId: 'failed-pg' }),
     });
+    expect(store.listLatestExecutionAttemptsAfter(['job-b'], 0)).toMatchObject({
+      'job-b': expect.objectContaining({ operationId: 'other-pg', status: 'blocked' }),
+    });
     expect(store.listLatestScheduledExecutionsAfter(['job-a'], 0)).toMatchObject({
       'job-a': expect.objectContaining({ operationId: 'success-pg' }),
     });

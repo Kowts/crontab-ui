@@ -399,6 +399,9 @@ function operationsDashboard(docs, isAdmin) {
     docs.map((job) => job._id), dayStart,
   );
   const activeRuns = crontab.listActiveRuns(docs.map((job) => job._id));
+  const executionAttemptsToday = crontab.listLatestExecutionAttemptsAfter(
+    docs.map((job) => job._id), dayStart,
+  );
   const executionDashboard = crontab.getExecutionDashboard(
     docs.map((job) => job._id), Date.now() - (24 * 60 * 60 * 1000), 8,
   );
@@ -419,9 +422,11 @@ function operationsDashboard(docs, isAdmin) {
       name: job.name || job._id,
       processCode: job.process_code || null,
       stopped: job.stopped,
+      blockedReason: job.dependencyState?.blocked ? job.dependencyState.reason : null,
       lastRun: job.lastRun ? {
         status: job.lastRun.status,
         completedAt: job.lastRun.completedAt,
+        dependencyReason: job.lastRun.dependencyReason,
       } : null,
       consecutiveFailures: failureCounts[job._id] || 0,
     }))
@@ -442,11 +447,16 @@ function operationsDashboard(docs, isAdmin) {
       && !(activeRuns[job._id] && activeRuns[job._id].startedAt >= dayStart))
     .map((job) => {
       const schedule = crontab.getScheduledDayState(job, now);
+      const latestAttempt = executionAttemptsToday[job._id];
+      const dependencyState = job.dependencyState?.blocked ? job.dependencyState.reason : null;
+      const blockedReason = dependencyState
+        || (latestAttempt?.status === 'blocked' ? latestAttempt.dependencyReason : null);
       return schedule ? {
         id: job._id,
         name: job.name || job._id,
         processCode: job.process_code || null,
         canRun: Boolean(job.permissions?.execute),
+        blockedReason,
         ...schedule,
       } : null;
     })
