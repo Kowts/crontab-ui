@@ -446,6 +446,7 @@ function operationsDashboard(docs, isAdmin) {
         id: job._id,
         name: job.name || job._id,
         processCode: job.process_code || null,
+        canRun: Boolean(job.permissions?.execute),
         ...schedule,
       } : null;
     })

@@ -12,7 +12,10 @@
 <link href="<%= JSON.parse(routes).root %>css/app.css" rel="stylesheet">
 <script src="<%= JSON.parse(routes).root %>js/jquery.min.js"></script>
 <script src="<%= JSON.parse(routes).root %>js/bootstrap.bundle.min.js"></script>
+<script src="<%= JSON.parse(routes).root %>vendor/run-parameter-rules.js"></script>
+<script src="<%= JSON.parse(routes).root %>js/run-parameters.js"></script>
 <script src="<%= JSON.parse(routes).root %>js/script.js"></script>
+<script id="crontabs-state" type="application/json"><%- crontabs %></script>
 <script id="role-state" type="application/json"><%- JSON.stringify(currentRole || null) %></script>
 <script id="routes-state" type="application/json"><%- routes %></script>
 <script id="i18n-state" type="application/json"><%- messages %></script>
@@ -137,6 +140,11 @@
                 </div>
                 <time datetime="<%= item.scheduledAt %>"><%= dayjs(item.scheduledAt).fromNow() %></time>
               </a>
+              <% if (item.canRun) { %>
+                <div class="dashboard-task-actions">
+                  <button type="button" class="btn btn-sm btn-run dashboard-task-run" title="<%= t('runNow') %>" aria-label="<%= t('runNow') %>" data-action="run" data-id="<%= item.id %>"><i class="bi bi-play-fill" aria-hidden="true"></i><span><%= t('run') %></span></button>
+                </div>
+              <% } %>
             </li>
           <% }); %>
         </ol>
@@ -169,5 +177,6 @@
     </article>
   </section>
 </main>
+<%- include('popup.ejs') -%>
 </body>
 </html>

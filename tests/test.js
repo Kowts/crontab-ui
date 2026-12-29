@@ -2000,6 +2000,9 @@ describe('Crontab UI', () => {
       expect(dashboard.text).not.toContain('data-action="new-job"');
       expect(dashboard.text).toContain('href="/tasks">Tasks</a>');
       expect(dashboard.text).not.toContain('href="/#jobs-heading"');
+      expect(dashboard.text).toContain('vendor/run-parameter-rules.js');
+      expect(dashboard.text).toContain('id="crontabs-state"');
+      expect(dashboard.text).toContain('id="run-parameters-modal"');
 
       const tasks = await request(app).get('/tasks').expect(200);
       expect(tasks.text).toContain('Scheduled tasks');
@@ -2050,6 +2053,10 @@ describe('Crontab UI', () => {
         ) || [];
         expect(dashboard.text).toContain('class="dashboard-task-link"');
         expect(links.length).toBeGreaterThanOrEqual(2);
+        expect(dashboard.text).toContain(
+          'data-action="run" data-id="dashboard-filtered-task"',
+        );
+        expect(dashboard.text).toContain('class="btn btn-sm btn-run dashboard-task-run"');
       } finally {
         crontab.crontabs = original;
       }
@@ -5516,6 +5523,41 @@ describe('Administrative data boundaries', () => {
       expect(page.text).not.toContain('Private calendar task');
       expect(page.text).toContain('7 expected runs');
       await rawRequest(protectedApp).get('/calendar').expect(401);
+    } finally {
+      crontab.crontabs = original;
+    }
+  });
+
+  it('shows dashboard run actions only to users allowed to execute the task', async () => {
+    process.env.NODE_ENV = 'development';
+    process.env.BASIC_AUTH_USERS_JSON = JSON.stringify({
+      viewer: 'viewer-secret', executor: 'executor-secret',
+    });
+    process.env.AUTHZ_ROLE_MAP_JSON = JSON.stringify({ viewer: 'viewer', executor: 'executor' });
+    const original = crontab.crontabs;
+    crontab.crontabs = (callback) => callback([
+      {
+        _id: 'dashboard-viewer', owner: 'viewer', name: 'Viewer task',
+        schedule: '* * * * *', saved: true,
+      },
+      {
+        _id: 'dashboard-executor', owner: 'executor', name: 'Executor task',
+        schedule: '* * * * *', saved: true,
+      },
+    ]);
+    try {
+      const protectedApp = createApp();
+      const viewer = request.agent(protectedApp);
+      await viewer.post('/login').send({ username: 'viewer', password: 'viewer-secret' }).expect(302);
+      const viewerPage = await viewer.get('/').expect(200);
+      expect(viewerPage.text).toContain('Viewer task');
+      expect(viewerPage.text).not.toContain('data-action="run" data-id="dashboard-viewer"');
+
+      const executor = request.agent(protectedApp);
+      await executor.post('/login').send({ username: 'executor', password: 'executor-secret' }).expect(302);
+      const executorPage = await executor.get('/').expect(200);
+      expect(executorPage.text).toContain('Executor task');
+      expect(executorPage.text).toContain('data-action="run" data-id="dashboard-executor"');
     } finally {
       crontab.crontabs = original;
     }

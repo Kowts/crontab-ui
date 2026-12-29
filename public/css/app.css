@@ -134,8 +134,13 @@ body.app-body {
 .dashboard-task-dot.is-overdue { background: #d44555; box-shadow: 0 0 0 4px rgba(212,69,85,.1); }
 .dashboard-task-dot.is-pending { background: #d18a09; box-shadow: 0 0 0 4px rgba(209,138,9,.1); }
 .dashboard-not-run-today { margin-bottom: 1rem; }
+.dashboard-not-run-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-right: 1.2rem; }
 .dashboard-not-run-list li.is-overdue { background: linear-gradient(90deg, rgba(212,69,85,.045), transparent 55%); }
 .dashboard-not-run-list li.is-pending { background: linear-gradient(90deg, rgba(209,138,9,.045), transparent 55%); }
+.dashboard-not-run-list .dashboard-task-link { min-width: 0; }
+.dashboard-task-actions { display: flex; align-items: center; }
+.dashboard-task-run { gap: .35rem; min-width: 4.75rem; }
+.dashboard-task-run .spinner-border { width: .8rem; height: .8rem; }
 .dashboard-sequence { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; flex: 0 0 auto; border: 1px solid var(--app-border); border-radius: 50%; color: var(--app-muted); font-family: ui-monospace, "Cascadia Code", monospace; font-size: .72rem; font-weight: 750; line-height: 1; text-align: center; }
 .dashboard-upcoming-list li:first-child .dashboard-sequence { color: var(--app-primary); border-color: color-mix(in srgb, var(--app-primary) 50%, var(--app-border)); background: color-mix(in srgb, var(--app-primary) 8%, transparent); }
 .dashboard-panel-empty { display: grid; place-items: center; min-height: 12rem; padding: 2rem; color: var(--app-muted); text-align: center; }
@@ -426,6 +431,7 @@ div.dt-container div.jobs-search-cell input { display: block; min-width: 0; max-
   .dashboard-metric { min-height: 7.25rem; padding: 1rem; }
   .dashboard-activity .table-responsive { overflow-x: auto; }
   .dashboard-activity table { min-width: 650px; }
+  .dashboard-not-run-list li { padding-right: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -434,6 +440,9 @@ div.dt-container div.jobs-search-cell input { display: block; min-width: 0; max-
 
 @media (max-width: 479.98px) {
   .dashboard-metrics { grid-template-columns: 1fr; }
+  .dashboard-not-run-list li { padding-right: .85rem; }
+  .dashboard-task-run { min-width: 2.25rem; padding-inline: .55rem; }
+  .dashboard-task-run > span:not(.visually-hidden) { display: none; }
 }
 
 @media (min-width: 768px) and (max-width: 1199.98px) {

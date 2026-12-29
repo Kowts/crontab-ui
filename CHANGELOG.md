@@ -26,6 +26,7 @@ All notable changes to this project are documented here. The format follows
 - Published scheduled commands now pass the effective `COMMAND_MAX_BUFFER` to the runner, so scheduled runs use the configured output limit instead of the 1 MiB default.
 - Manual run status polling backs off from 1.5 s to 15 s, pauses in hidden tabs and honours `Retry-After`, so a long run no longer exhausts the request quota and blocks the application with `429 Too Many Requests`.
 - Task-list run filters now expose active manual and scheduled executions, restore each active manual run's loading/cancel controls after a reload, refresh while the page remains open, and distinguish blocked dependency runs from other errors.
+- The dashboard's “Scheduled without a run today” list now provides a permission-aware Run action using the existing confirmation, dependency and run-parameter flow.
 - A manual or dependency-triggered execution that actually starts now clears the task from “Scheduled without a run today”; dependency-blocked attempts still leave it listed.
 
 ### Changed

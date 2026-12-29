@@ -66,7 +66,13 @@ A página do dashboard apresenta, por esta ordem:
 6. actividade recente;
 7. ligação à página `/tasks`, onde continuam a configuração global e a tabela.
 
-Os templates `dashboard.ejs` e `index.ejs` não partilham as secções de conteúdo: a rota `/` não serializa `crontabs` para HTML nem inclui os modais e controlos de tarefas.
+As tarefas da secção “agendadas sem execução hoje” expõem uma acção **Executar** apenas aos
+utilizadores autorizados. A acção reutiliza confirmação, dependências, parâmetros tipados,
+auditoria e estado activo usados na página de tarefas, sem duplicar lógica de execução.
+
+Os templates `dashboard.ejs` e `index.ejs` não partilham as secções de gestão de tarefas. A
+rota `/` serializa apenas os dados já autorizados das tarefas necessários ao dashboard e reutiliza
+os modais de execução, sem apresentar o editor ou os controlos administrativos de `/tasks`.
 
 Uma tarefa conta como executada hoje quando tem uma execução que chegou a arrancar desde o início do dia local, independentemente da origem (`scheduled`, `manual` ou `dependency`) e do resultado. Execuções bloqueadas, que não arrancaram, não contam. `@reboot`, tarefas pausadas e horários sem ocorrência no dia são excluídos.
 

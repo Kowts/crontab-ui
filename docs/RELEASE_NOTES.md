@@ -24,6 +24,8 @@
 - Task-list run filters now show active manual and scheduled executions live, restore manual
   loading/cancel controls after a page reload, and distinguish dependency-blocked runs from
   other failures.
+- Operators can run a task directly from "Scheduled without a run today" when they have
+  execution permission, using the same confirmations and parameter/dependency safeguards.
 - Started manual or dependency-triggered executions now clear the task from
   "Scheduled without a run today"; blocked attempts remain visible.
 
