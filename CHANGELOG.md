@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format follows
 - Internal 500 error details are hidden in production, SQLite read failures are explicit during shutdown and database-predeploy validation now covers PostgreSQL.
 - Published scheduled commands now pass the effective `COMMAND_MAX_BUFFER` to the runner, so scheduled runs use the configured output limit instead of the 1 MiB default.
 - Manual run status polling backs off from 1.5 s to 15 s, pauses in hidden tabs and honours `Retry-After`, so a long run no longer exhausts the request quota and blocks the application with `429 Too Many Requests`.
+- Task-list run filters now expose active manual and scheduled executions, refresh while the page remains open, and distinguish blocked dependency runs from other errors.
 - A manual or dependency-triggered execution that actually starts now clears the task from “Scheduled without a run today”; dependency-blocked attempts still leave it listed.
 
 ### Changed

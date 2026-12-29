@@ -101,7 +101,7 @@ function initPage() {
       if (taskFilterId && row.dataset.id !== taskFilterId) return false;
       if (jobFilters.result) {
         if (jobFilters.result === 'blocked') {
-          if (row.dataset.dependencyState !== 'blocked') return false;
+          if (row.dataset.dependencyState !== 'blocked' && row.dataset.lastResult !== 'blocked') return false;
         } else if (row.dataset.lastResult !== jobFilters.result) return false;
       }
       if (jobFilters.publication && row.dataset.published !== jobFilters.publication) return false;
@@ -193,6 +193,7 @@ function initPage() {
         updateFilterReset();
       });
     }
+    refreshTaskRunStates(mainTable);
   }
   var importInput = document.getElementById('import_file');
   var importForm = document.getElementById('import_form');
@@ -562,7 +563,65 @@ function retryAfterDelayMs(value, now) {
   return 30000;
 }
 
+function lastResultForStatus(status) {
+  if (status === 'completed') return 'success';
+  if (status === 'running' || status === 'pending') return 'running';
+  if (status === 'blocked') return 'blocked';
+  return status ? 'error' : 'never';
+}
+
+function updateTaskRunState(jobId, run) {
+  var job = crontabs.find(function(item) { return item._id === jobId; });
+  if (job) job.lastRun = run || null;
+  var row = document.querySelector('[data-job-row][data-id="' + jobId + '"]');
+  if (!row) return;
+  row.dataset.lastResult = lastResultForStatus(run && run.status);
+  var lastRunCell = row.cells && row.cells[5];
+  if (lastRunCell) {
+    if (run && Number.isFinite(Number(run.startedAt))) {
+      var startedAt = new Date(Number(run.startedAt));
+      var time = document.createElement('time');
+      time.dateTime = startedAt.toISOString();
+      time.title = startedAt.toLocaleString();
+      time.textContent = startedAt.toLocaleString();
+      lastRunCell.dataset.order = String(Number(run.startedAt));
+      lastRunCell.replaceChildren(time);
+    } else {
+      var never = document.createElement('span');
+      never.className = 'text-muted';
+      never.textContent = tr('never');
+      lastRunCell.dataset.order = '0';
+      lastRunCell.replaceChildren(never);
+    }
+  }
+}
+
+function refreshTaskRunStates(mainTable) {
+  var refresh = function() {
+    if (document.hidden) {
+      setTimeout(refresh, 15000);
+      return;
+    }
+    $.get(routes.tasks).done(function(result) {
+      (result.items || []).forEach(function(item) {
+        updateTaskRunState(item.id, item.last_run);
+        var row = document.querySelector('[data-job-row][data-id="' + item.id + '"]');
+        if (!row) return;
+        row.dataset.published = item.saved ? 'published' : 'local';
+        row.dataset.dependencyState = item.dependency_blocked ? 'blocked' : 'ready';
+        row.classList.toggle('job-row-stopped', Boolean(item.stopped));
+      });
+      mainTable.rows().invalidate('dom').draw(false);
+    }).always(function() {
+      setTimeout(refresh, 15000);
+    });
+  };
+  setTimeout(refresh, 15000);
+}
+
 function trackManualRun(jobId, operationId) {
+  updateTaskRunState(jobId, { operationId: operationId, jobId: jobId, status: 'running', startedAt: Date.now() });
+  if ($.fn && $.fn.dataTable && $.fn.dataTable.isDataTable('#main_table')) $('#main_table').DataTable().draw(false);
   var button = document.querySelector('[data-action="run"][data-id="' + jobId + '"]');
   if (button) {
     button.disabled = true;
@@ -614,6 +673,8 @@ function trackManualRun(jobId, operationId) {
         pollDelayMs = Math.min(Math.round(pollDelayMs * 1.5), 15000);
         return;
       }
+      updateTaskRunState(jobId, run);
+      if ($.fn && $.fn.dataTable && $.fn.dataTable.isDataTable('#main_table')) $('#main_table').DataTable().draw(false);
       if (button) {
         button.disabled = false;
         button.setAttribute('title', tr('runNow'));
@@ -1118,6 +1179,7 @@ function formatDuration(milliseconds) {
 }
 
 function executionStatusLabel(run) {
+  if (run.status === 'running' || run.status === 'pending') return tr('filterRunning');
   if (run.status === 'blocked') return tr('blockedStatus');
   if (run.terminationReason) return tr('terminated_' + run.terminationReason);
   return run.status === 'completed' ? tr('succeeded') : tr('failed');
@@ -1131,7 +1193,9 @@ function renderExecutions(panel) {
   summary.textContent = '';
   var rows = [
     [tr('processCode'), panel.processCode || tr('none')],
-    [tr('lastRun'), panel.lastRun ? new Date(panel.lastRun.completedAt).toLocaleString() : tr('never')],
+    [tr('lastRun'), panel.lastRun ? new Date(
+      panel.lastRun.completedAt === undefined ? panel.lastRun.startedAt : panel.lastRun.completedAt,
+    ).toLocaleString() : tr('never')],
     [tr('lastRunResult'), panel.lastRun ? executionStatusLabel(panel.lastRun) : tr('never')],
     [tr('lastSuccess'), panel.lastSuccess ? new Date(panel.lastSuccess.completedAt).toLocaleString() : tr('never')],
     [tr('nextRun'), panel.stopped ? tr('schedulePaused') : (panel.nextRun ? new Date(panel.nextRun).toLocaleString() : tr('unavailable'))],

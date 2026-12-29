@@ -370,8 +370,13 @@ function visibleJobs(req, callback) {
         write: canAccessJob(req, job, 'write'),
       },
     }));
+    const jobIds = docs.map((job) => job._id);
     const latestExecutions = new Map(crontab.getLatestExecutions().map((execution) => [execution.jobId, execution]));
-    docs = docs.map((job) => ({ ...job, lastRun: latestExecutions.get(job._id) || null }));
+    const activeRuns = crontab.listActiveRuns(jobIds);
+    docs = docs.map((job) => ({
+      ...job,
+      lastRun: activeRuns[job._id] || latestExecutions.get(job._id) || null,
+    }));
     docs = docs.map((job) => ({
       ...job,
       dependencyState: crontab.getDependencyState(job),
@@ -393,6 +398,7 @@ function operationsDashboard(docs, isAdmin) {
   const startedExecutionsToday = crontab.listLatestStartedExecutionsAfter(
     docs.map((job) => job._id), dayStart,
   );
+  const activeRuns = crontab.listActiveRuns(docs.map((job) => job._id));
   const executionDashboard = crontab.getExecutionDashboard(
     docs.map((job) => job._id), Date.now() - (24 * 60 * 60 * 1000), 8,
   );
@@ -419,9 +425,12 @@ function operationsDashboard(docs, isAdmin) {
       } : null,
       consecutiveFailures: failureCounts[job._id] || 0,
     }))
-    .filter((job) => (job.lastRun && job.lastRun.status !== 'completed')
-      || job.consecutiveFailures > 0
-      || (!job.lastRun && !job.stopped))
+    .filter((job) => {
+      if (job.lastRun && ['running', 'pending'].includes(job.lastRun.status)) return false;
+      return (job.lastRun && job.lastRun.status !== 'completed')
+        || job.consecutiveFailures > 0
+        || (!job.lastRun && !job.stopped);
+    })
     .sort((left, right) => {
       const byFailures = right.consecutiveFailures - left.consecutiveFailures;
       if (byFailures) return byFailures;
@@ -429,7 +438,8 @@ function operationsDashboard(docs, isAdmin) {
     })
     .slice(0, 5);
   const missingToday = docs
-    .filter((job) => !startedExecutionsToday[job._id])
+    .filter((job) => !startedExecutionsToday[job._id]
+      && !(activeRuns[job._id] && activeRuns[job._id].startedAt >= dayStart))
     .map((job) => {
       const schedule = crontab.getScheduledDayState(job, now);
       return schedule ? {
@@ -1293,6 +1303,7 @@ app.get(routes.tasks, requireRole('viewer'), (req, res) => {
       saved: job.saved === true && !job.needsPublishReview,
       owner: job.owner || null,
       last_run: job.lastRun || null,
+      dependency_blocked: Boolean(job.dependencyState?.blocked),
     }));
     return res.json({ items, total: items.length });
   });

@@ -24,7 +24,7 @@ This fork extends the original visual crontab management interface with producti
 - Per-task failure alerting after N consecutive failures, with a cooldown and a clear-on-success reset, so one bad afternoon does not become a hundred emails and a transient failure does not become an alert.
 - A per-task execution panel with retained run history: last run, duration, exit code, last successful run, next scheduled run, and consecutive failures, without opening one log per task.
 - Process dependencies with success, error, or any-result conditions, automatic start-after chaining, pre-start checks, validity windows, propagated blocked state, and forced manual execution with an audit note.
-- Task list filters by last run (success, error, running, never run), schedule state, and publication state, combinable with search.
+- Task list filters by live last-run state (success, error, running, blocked, never run), schedule state, and publication state, combinable with search. Active manual and scheduled runs are refreshed while the page is open.
 - Atomic, mutex-protected import, restore, and backup workflows with count- and age-based retention.
 - Bounded command execution with timeouts, output limits, termination handling, structured audit events, correlation IDs, and log rotation.
 - Persisted manual-run state, with one simultaneous manual execution per actor and clean interruption on service shutdown.

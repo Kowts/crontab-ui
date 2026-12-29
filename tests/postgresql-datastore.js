@@ -111,6 +111,9 @@ describe('PostgreSQL datastore interface', () => {
       startedAt: 100,
     });
     expect(store.findActiveManualRun('job-pg')).toBe('manual-pg');
+    expect(store.listActiveRuns(['job-pg'])).toEqual({
+      'job-pg': expect.objectContaining({ operationId: 'manual-pg', status: 'running' }),
+    });
     expect(store.completeManualRun('manual-pg', 'completed', 150, { exitCode: 0 })).toBe(true);
     expect(store.getManualRun('manual-pg')).toMatchObject({ status: 'completed', completedAt: 150 });
 

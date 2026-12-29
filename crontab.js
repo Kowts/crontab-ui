@@ -34,6 +34,7 @@ const { validateEnvironmentPayload: validateExecutionEnvironmentPayload } = requ
 const { persistSchedule } = require('./lib/schedule-store');
 const { createLogThrottle } = require('./lib/log-throttle');
 const { normaliseProcessCode, assertProcessCodeUnique } = require('./config/process-code');
+const { ActiveRunStore } = require('./lib/active-run-store');
 const {
   normaliseDependencies,
   validateDependencyGraph,
@@ -50,6 +51,13 @@ const logFolder = path.join(dbFolder, 'logs');
 const auditFile = path.join(logFolder, 'operations.jsonl');
 const envFile = path.join(dbFolder, 'env.db');
 const crontabDbFile = path.join(dbFolder, 'crontab.db');
+const activeRunStore = new ActiveRunStore(
+  path.join(dbFolder, 'active-runs'),
+  (error, filename) => {
+    console.error(`Unable to read active execution marker ${filename}: ${error.message}`);
+    audit({ type: 'execution_state', status: 'failed', error: error.message });
+  },
+);
 
 const databaseConfig = resolvedActiveDatabaseConfig(dbFolder);
 const db = databaseConfig.engine === 'postgresql'
@@ -827,6 +835,14 @@ exports.runjob = (_id, auditContext = {}, callback = () => {}, dispatchOptions =
     audit({ operationId, type: 'runjob', jobId: _id, status: 'started', ...auditContext, runtime: plan.runtime });
 
     const startedAt = Date.now();
+    try {
+      activeRunStore.start({ operationId, jobId: _id, startedAt });
+    } catch (trackingError) {
+      audit({
+        operationId, type: 'execution_state', jobId: _id, status: 'failed',
+        error: trackingError.message, ...auditContext,
+      });
+    }
     const controller = executeJob(res, plan, operationId, (error, result) => {
       const failed = Boolean(error);
       const output = result.dispatchStatus ? null : recordOutput(res, result, operationId);
@@ -843,6 +859,14 @@ exports.runjob = (_id, auditContext = {}, callback = () => {}, dispatchOptions =
         if (output) deliverMail(res, operationId, result, failed);
         else if (shouldSendMail(res.mailing, failed)) audit({ operationId, type: 'mail', jobId: res._id, status: 'skipped', reason: 'output_unavailable' });
         applyRetention();
+      }
+      try {
+        activeRunStore.finish(operationId);
+      } catch (trackingError) {
+        audit({
+          operationId, type: 'execution_state', jobId: _id, status: 'failed',
+          error: trackingError.message, ...auditContext,
+        });
       }
       audit({ operationId, type: result.dispatchStatus ? 'execution_dispatch' : 'runjob', jobId: _id, status: error ? 'failed' : 'completed', dispatchStatus: result.dispatchStatus, exitCode: result.exitCode, signal: result.signal, durationMs: result.durationMs, terminationReason: result.terminationReason, outputExceeded: result.outputExceeded, identity: result.identity, resourceLimits: result.resourceLimits, error: error?.message, ...auditContext, runtime: plan.runtime });
       callback(error, { operationId, exitCode: result.exitCode, signal: result.signal, durationMs: result.durationMs, terminationReason: result.terminationReason });
@@ -1111,31 +1135,49 @@ function scheduledDayState(job, now = new Date()) {
 
 // The panel reads in one call what would otherwise need a run record, the job document, and a
 // cron calculation per task. Output paths are never included: the history is a health summary.
-exports.getExecutionPanel = (job) => ({
-  jobId: job._id,
-  processCode: job.process_code || null,
-  name: job.name || job._id,
-  schedule: job.schedule,
-  stopped: Boolean(job.stopped),
-  nextRun: nextScheduledRun(job),
-  dependencyState: getDependencyState(job),
-  dependencies: (job.dependencies || []).map((dependency) => {
-    const prerequisite = db.getAllData().find((item) => item._id === dependency.jobId);
-    return {
-      ...dependency,
-      name: prerequisite?.name || dependency.jobId,
-    };
-  }),
-  ...db.summariseExecutions(job._id),
-  // Surfacing the alert state is what makes a deliberate silence legible: an operator can see the
-  // cooldown is holding rather than assume the alert path is broken.
-  alert: db.getAlertState(job._id),
-  history: db.listExecutions(job._id, executionHistoryLimit),
-});
+exports.getExecutionPanel = (job) => {
+  const summary = db.summariseExecutions(job._id);
+  const activeRun = listActiveRuns([job._id])[job._id] || null;
+  return {
+    jobId: job._id,
+    processCode: job.process_code || null,
+    name: job.name || job._id,
+    schedule: job.schedule,
+    stopped: Boolean(job.stopped),
+    nextRun: nextScheduledRun(job),
+    dependencyState: getDependencyState(job),
+    dependencies: (job.dependencies || []).map((dependency) => {
+      const prerequisite = db.getAllData().find((item) => item._id === dependency.jobId);
+      return {
+        ...dependency,
+        name: prerequisite?.name || dependency.jobId,
+      };
+    }),
+    ...summary,
+    lastRun: activeRun || summary.lastRun,
+    // Surfacing the alert state is what makes a deliberate silence legible: an operator can see the
+    // cooldown is holding rather than assume the alert path is broken.
+    alert: db.getAlertState(job._id),
+    history: db.listExecutions(job._id, executionHistoryLimit),
+  };
+};
 
 exports.getLatestExecutions = () => db.listLatestExecutions();
 exports.getExecutionDashboard = (jobIds, since, limit) => db.getExecutionDashboard(jobIds, since, limit);
 exports.countConsecutiveFailuresByJob = (jobIds) => db.countConsecutiveFailuresByJob(jobIds);
+function listActiveRuns(jobIds) {
+  const manualRuns = db.listActiveRuns(jobIds);
+  const processRuns = activeRunStore.list(jobIds);
+  const active = { ...processRuns, ...manualRuns };
+  for (const jobId of jobIds) {
+    if (processRuns[jobId] && manualRuns[jobId]
+      && processRuns[jobId].startedAt > manualRuns[jobId].startedAt) {
+      active[jobId] = processRuns[jobId];
+    }
+  }
+  return active;
+}
+exports.listActiveRuns = listActiveRuns;
 exports.listLatestStartedExecutionsAfter = (jobIds, since) => db.listLatestStartedExecutionsAfter(jobIds, since);
 exports.listLatestScheduledExecutionsAfter = (jobIds, since) => db.listLatestScheduledExecutionsAfter(jobIds, since);
 exports.getNextScheduledRun = nextScheduledRun;

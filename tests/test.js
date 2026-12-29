@@ -1021,7 +1021,8 @@ describe('Crontab UI', () => {
 
     it.each([
       [null, 'never'], [{ status: 'completed' }, 'success'], [{ status: 'running' }, 'running'],
-      [{ status: 'failed' }, 'error'], [{ status: 'timeout' }, 'error'], [{ status: 'interrupted' }, 'error'],
+      [{ status: 'blocked' }, 'blocked'], [{ status: 'failed' }, 'error'], [{ status: 'timeout' }, 'error'],
+      [{ status: 'interrupted' }, 'error'],
     ])('classifies the last run %j as %s', (lastRun, expected) => {
       const line = source.split('\n').find((entry) => entry.includes('function lastResult'));
       const html = require('ejs').render(`${line}<%= lastResult(job) %>`, { job: { lastRun } });
@@ -1045,6 +1046,9 @@ describe('Crontab UI', () => {
       expect(script).toContain("mainTable.on('search.dt', updateFilterReset)");
       expect(script).toContain("url.searchParams.delete('task')");
       expect(script).toContain("url.searchParams.delete('q')");
+      expect(script).toContain('refreshTaskRunStates(mainTable)');
+      expect(script).toContain("row.dataset.dependencyState !== 'blocked' && row.dataset.lastResult !== 'blocked'");
+      expect(script).toContain('updateTaskRunState(jobId, run)');
     });
   });
 
@@ -1142,6 +1146,18 @@ describe('Crontab UI', () => {
       expect(state.options).toHaveLength(2);
       expect(elements['executions-body'].children).toHaveLength(0);
       expect(elements['executions-empty'].hidden).toBe(false);
+    });
+
+    it('shows an active execution as running from its start time', () => {
+      const { context, elements } = createPanel();
+      context.renderExecutions({
+        lastRun: { status: 'running', startedAt: 1_700_000_000_000 },
+        history: [],
+        consecutiveFailures: 0,
+      });
+      expect(elements['executions-summary'].children[3].textContent)
+        .toBe(new Date(1_700_000_000_000).toLocaleString());
+      expect(elements['executions-summary'].children[5].textContent).toBe('Running');
     });
 
     it('shows effective timeout and runner identity, without inventing legacy metadata', () => {
@@ -1720,6 +1736,9 @@ describe('Crontab UI', () => {
       try {
         store.createManualRun({ operationId: 'a', jobId: 'job', actor: 'u1', status: 'running', startedAt: 1 });
         expect(store.findActiveManualRun('job')).toBe('a');
+        expect(store.listActiveRuns(['job'])).toEqual({
+          job: expect.objectContaining({ operationId: 'a', status: 'running' }),
+        });
         expect(store.completeManualRun('a', 'timeout', 2, {})).toBe(true);
         expect(store.completeManualRun('a', 'completed', 3, {})).toBe(false);
         expect(store.getManualRun('a').status).toBe('timeout');
@@ -2135,11 +2154,49 @@ describe('Crontab UI', () => {
         crontab.startManualRun(job._id, { actor: 'panel-tester' }, (error, run) => resolve(run));
       });
       expect(started.status).toBe('running');
+      const activeTasks = await request(app).get('/api/tasks').expect(200);
+      expect(activeTasks.body.items.find((item) => item.id === job._id).last_run)
+        .toMatchObject({ operationId: started.operationId, status: 'running' });
+      const activePanel = await request(app).get('/executions').query({ id: job._id }).expect(200);
+      expect(activePanel.body.lastRun)
+        .toMatchObject({ operationId: started.operationId, status: 'running' });
       await crontab.cancelManualRun(started.operationId, { actor: 'panel-tester' });
       await new Promise((resolve) => setTimeout(resolve, 500));
       const res = await request(app).get('/executions').query({ id: job._id });
       expect(res.body.lastRun).toMatchObject({ status: 'cancelled', trigger: 'manual', actor: 'panel-tester' });
       expect(res.body.consecutiveFailures).toBe(1);
+    });
+
+    it('exposes a scheduled execution while its process is active', async () => {
+      const job = await createJob(
+        'panel-scheduled-running',
+        `"${process.execPath}" -e "setTimeout(() => {}, 750)"`,
+      );
+      let completion;
+      const completed = new Promise((resolve) => { completion = resolve; });
+      crontab.runjob(job._id, { actor: 'scheduler-test' }, (error) => completion(error));
+      for (let attempt = 0; attempt < 100 && !crontab.listActiveRuns([job._id])[job._id]; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      const active = crontab.listActiveRuns([job._id])[job._id];
+      expect(active).toMatchObject({ jobId: job._id, status: 'running' });
+      const activeTasks = await request(app).get('/api/tasks').expect(200);
+      expect(activeTasks.body.items.find((item) => item.id === job._id).last_run)
+        .toMatchObject({ operationId: active.operationId, status: 'running' });
+      const original = crontab.crontabs;
+      crontab.crontabs = (callback) => callback([job]);
+      try {
+        const dashboard = await request(app).get('/').expect(200);
+        const section = dashboard.text.match(
+          /<article class="dashboard-panel dashboard-not-run-today">[\s\S]*?<\/article>/,
+        )?.[0] || '';
+        expect(section).toContain('Every active task scheduled for today has started.');
+        expect(section).not.toContain(job.name);
+      } finally {
+        crontab.crontabs = original;
+      }
+      expect(await completed).toBeFalsy();
+      expect(crontab.listActiveRuns([job._id])[job._id]).toBeUndefined();
     });
 
     it('does not expose the command or any output through the panel', async () => {

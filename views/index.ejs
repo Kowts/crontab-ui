@@ -32,7 +32,7 @@
 <% const jobs = JSON.parse(crontabs); %>
 <% const hasJobs = jobs.length > 0; %>
 <% const hasUnsavedChanges = jobs.some(function(job) { return !job.saved || job.needsPublishReview; }); %>
-<% function lastResult(job) { if (!job.lastRun) return 'never'; if (job.lastRun.status === 'completed') return 'success'; if (job.lastRun.status === 'running' || job.lastRun.status === 'pending') return 'running'; return 'error'; } %>
+<% function lastResult(job) { if (!job.lastRun) return 'never'; if (job.lastRun.status === 'completed') return 'success'; if (job.lastRun.status === 'running' || job.lastRun.status === 'pending') return 'running'; if (job.lastRun.status === 'blocked') return 'blocked'; return 'error'; } %>
 <% function accessLabel(job) { if (job.permissions.write) return 'manageAndRun'; if (job.permissions.execute) return 'runOnly'; return 'viewOnly'; } %>
 <%- include('navbar.ejs') -%>
 
