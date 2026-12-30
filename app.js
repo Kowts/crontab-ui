@@ -1101,7 +1101,7 @@ app.get(routes.run_status, requireRole('viewer'), (req, res) => {
   return crontab.get_crontab(run.jobId, (error, job) => {
     if (error) return res.status(500).json({ message: 'Unable to read the task' });
     if (!job || !canAccessJob(req, job, 'read')) return res.status(403).json({ message: 'Not authorized for this job' });
-    return res.json(run);
+    return res.json({ ...run, jobName: job.name || job._id });
   });
 });
 

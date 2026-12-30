@@ -314,6 +314,8 @@ Structured tasks can declare manual run parameters (see [EXECUTION_ENVIRONMENTS.
   previous run is still going. Manual runs follow `MANUAL_RUN_CONCURRENCY` (`allow` or `forbid`).
 - Each run is bounded by `COMMAND_TIMEOUT_MS` (`0` disables the timeout) and ends as
   `completed`, `failed`, `timeout`, `cancelled`, `output_limit` or `interrupted`.
+- The manual run result dialog shows the task name (or its ID if unnamed) and the
+  audit operation ID.
 - With PostgreSQL, the scheduled runner waits for the database before looking up the task
   and for queued history writes before exiting, including when a task fails.
 - A scheduled runner waits for the `after` dependency chain it starts, including downstream

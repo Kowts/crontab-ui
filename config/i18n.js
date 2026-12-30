@@ -2,7 +2,7 @@
 
 const dictionaries = {
   en: {
-    runInterrupted: 'The task execution was marked as interrupted during service recovery. {auditOperationId}',
+    runInterrupted: 'The run of “{taskName}” was marked as interrupted during service recovery. {auditOperationId}',
     loginRateLimited: 'Too many sign-in attempts. Try again in {minutes} minutes.', invalidCredentials: 'Invalid username or password.',
     logout: 'Sign out', signIn: 'Sign in', signInDescription: 'Enter your account credentials to manage scheduled tasks.', username: 'Username', password: 'Password',
     pageTitle: 'Crontab UI — Scheduled tasks',
@@ -333,7 +333,7 @@ const dictionaries = {
     customiseCron: 'Customise cron expression', minute: 'Minute', hour: 'Hour', day: 'Day', month: 'Month', week: 'Week', apply: 'Apply',
     logErrors: 'Log task errors', emailNotification: 'Email notification', noEmailNotification: 'No email notification', emailNotificationPolicy: 'Notification policy', notifyOnFailure: 'Only on failure', notifyOnSuccess: 'Only on success', notifyAlways: 'Always', mailProfilesManaged: 'Email profiles are managed by the administrator.',
     cancel: 'Cancel', saveTask: 'Save task', close: 'Close',
-    error: 'Error', operationFailed: 'Operation failed: {message}. Please see the error log for details.', auditOperationId: 'Audit operation ID: {operationId}', runComplete: 'Task run complete', runSuccess: 'The task finished. {auditOperationId}', runStopped: 'The task execution was stopped. {auditOperationId}', runFailed: 'The task execution did not complete. {auditOperationId}',
+    error: 'Error', operationFailed: 'Operation failed: {message}. Please see the error log for details.', auditOperationId: 'Audit operation ID: {operationId}', runComplete: 'Task run complete', runSuccess: 'Task “{taskName}” finished. {auditOperationId}', runStopped: 'The run of “{taskName}” was stopped. {auditOperationId}', runFailed: 'The run of “{taskName}” did not complete. {auditOperationId}',
     deleteTaskTitle: 'Delete task', deleteTaskBody: 'This task will be removed from the application.',
     cleanup: 'Clean up', cleanupTaskLogs: 'Clean up logs', cleanupTaskLogsTitle: 'Clean up task logs', cleanupTaskLogsBody: "This permanently deletes this task's error and standard output logs, including rotated log files.",
     disableScheduleTitle: 'Disable scheduled task', disableScheduleBody: 'The task will no longer be included when publishing crontab.',
@@ -351,7 +351,7 @@ const dictionaries = {
     executionPageInfo: 'Showing _START_ to _END_ of _TOTAL_ executions',
   },
   pt: {
-    runInterrupted: 'A execução da tarefa foi marcada como interrompida durante a recuperação do serviço. {auditOperationId}',
+    runInterrupted: 'A execução de «{taskName}» foi marcada como interrompida durante a recuperação do serviço. {auditOperationId}',
     intendedCrontab: 'Pretendida', installedCrontab: 'Instalada',
     intendedSchedule: 'Configuração local, não instalada', installedSchedule: 'Agenda instalada',
     reloadUnconfirmed: 'Recarga do scheduler não confirmada', crontabUnavailable: 'Não foi possível ler a agenda instalada.',
@@ -621,7 +621,7 @@ const dictionaries = {
     backupNoTasks: 'Este backup não contém tarefas',
     taskOptional: 'Nome da tarefa (opcional)', taskNamePlaceholder: 'Ex.: Limpeza de ficheiros temporários', processCode: 'Código do processo', processCodePlaceholder: 'Ex.: ETL-DSI-063', processCodeHelp: 'Código único usado pelas plataformas para identificar o processo. Obrigatório.', processCodeRequired: 'Introduza o código do processo.', status: 'Estado', active: 'Ativa', commandRequired: 'Comando', commandPlaceholder: '/opt/scripts/limpeza.sh', whenToRun: 'Quando executar',
     everyMinute: 'A cada minuto', everyFiveMinutes: 'A cada 5 min', hourly: 'À hora', daily: 'Diariamente', weekly: 'Semanalmente', monthly: 'Mensalmente', yearly: 'Anualmente', atStartup: 'Ao iniciar', disabled: 'Desativada', cronExpression: 'Expressão cron', scheduleDescriptionDefault: 'A cada minuto', customiseCron: 'Personalizar expressão cron', minute: 'Minuto', hour: 'Hora', day: 'Dia', month: 'Mês', week: 'Semana', apply: 'Aplicar', logErrors: 'Registar erros da tarefa', emailNotification: 'Notificação por e-mail', noEmailNotification: 'Sem notificação por e-mail', emailNotificationPolicy: 'Política de notificação', notifyOnFailure: 'Apenas em falha', notifyOnSuccess: 'Apenas em sucesso', notifyAlways: 'Sempre', mailProfilesManaged: 'Os perfis de e-mail são geridos pelo administrador.', cancel: 'Cancelar', saveTask: 'Guardar tarefa', close: 'Fechar',
-    error: 'Erro', operationFailed: 'A operação falhou: {message}. Consulte o registo de erros para obter detalhes.', auditOperationId: 'ID da operação de auditoria: {operationId}', runComplete: 'Execução da tarefa concluída', runSuccess: 'A tarefa terminou. {auditOperationId}', runStopped: 'A execução da tarefa foi parada. {auditOperationId}', runFailed: 'A execução da tarefa não foi concluída. {auditOperationId}',
+    error: 'Erro', operationFailed: 'A operação falhou: {message}. Consulte o registo de erros para obter detalhes.', auditOperationId: 'ID da operação de auditoria: {operationId}', runComplete: 'Execução da tarefa concluída', runSuccess: 'A tarefa «{taskName}» terminou. {auditOperationId}', runStopped: 'A execução de «{taskName}» foi parada. {auditOperationId}', runFailed: 'A execução de «{taskName}» não foi concluída. {auditOperationId}',
     deleteTaskTitle: 'Apagar tarefa', deleteTaskBody: 'Esta tarefa será removida da aplicação.', disableScheduleTitle: 'Desativar tarefa agendada', disableScheduleBody: 'A tarefa deixará de ser incluída quando publicar o crontab.', enableScheduleTitle: 'Ativar tarefa agendada', enableScheduleBody: 'A tarefa voltará a ficar disponível para publicação.', runTaskTitle: 'Executar tarefa', runTaskBody: 'O comando será executado agora com os limites de segurança configurados.',
     cleanup: 'Limpar', cleanupTaskLogs: 'Limpar registos', cleanupTaskLogsTitle: 'Limpar registos da tarefa', cleanupTaskLogsBody: 'Esta ação apaga permanentemente os registos de erros e de saída padrão desta tarefa, incluindo os ficheiros de registo rotativos.',
     publishTitle: 'Publicar no crontab', publishBody: 'As alterações locais serão publicadas no crontab do serviço.', publishSuccess: 'Crontab publicado com sucesso.', publicationComplete: 'Publicação concluída', getTitle: 'Obter do crontab', getBody: 'Será criado um backup antes de importar as tarefas do crontab do serviço.', import: 'Importar', importSuccess: 'Tarefas importadas do crontab.', importComplete: 'Importação concluída',

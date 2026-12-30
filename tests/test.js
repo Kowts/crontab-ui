@@ -2319,7 +2319,7 @@ describe('Crontab UI', () => {
   });
 
   describe('Asynchronous manual execution', () => {
-    it('returns an operation ID immediately and exposes its status', async () => {
+    it('returns an operation ID immediately and exposes the task name with its status', async () => {
       const job = await new Promise((resolve, reject) => {
         crontab.create_new('async-run', 'echo async-run', '* * * * *', false, {}, {}, (error, created) => {
           if (error) reject(error);
@@ -2332,6 +2332,7 @@ describe('Crontab UI', () => {
       const status = await request(app).get('/runjob/status').query({ operationId: started.body.operationId });
       expect(status.status).toBe(200);
       expect(['running', 'completed']).toContain(status.body.status);
+      expect(status.body.jobName).toBe('async-run');
     });
 
     it('persists manual-run state and limits concurrent runs per actor', async () => {
@@ -2403,7 +2404,7 @@ describe('Crontab UI', () => {
       const timers = [];
       const responses = [
         { status: 'running' }, { status: 'running' }, { status: 429, retryAfter: '7' },
-        { status: 'running' }, { status: 'completed' },
+        { status: 'running' }, { status: 'completed', jobName: 'Import <ETL> & Reports' },
       ];
       let requests = 0;
       const listeners = {};
@@ -2452,6 +2453,7 @@ describe('Crontab UI', () => {
       expect(delays).toEqual([1500, 2250, 7000, 3375]);
       expect(requests).toBe(5);
       expect(elements['info-title'].textContent).toBe(context.i18n.runComplete);
+      expect(elements['info-body'].textContent).toBe('Task “Import <ETL> & Reports” finished. Audit operation ID: polling-test-operation');
       const now = Date.parse('Sun, 20 Dec 2026 01:27:48 GMT');
       expect(context.retryAfterDelayMs('Sun, 20 Dec 2026 01:28:08 GMT', now)).toBe(20000);
       expect(context.retryAfterDelayMs('not a date', now)).toBe(30000);
@@ -2503,11 +2505,15 @@ describe('Crontab UI', () => {
       expect(cancelButton).toBeNull();
     });
 
-    it.each(['en', 'pt'])('presents an interrupted manual run as an error in %s', (locale) => {
+    it.each([
+      ['en', 'Nightly import', 'Nightly import', 'service recovery'],
+      ['pt', 'Importação nocturna', 'Importação nocturna', 'recuperação do serviço'],
+      ['pt', undefined, 'test-job', 'recuperação do serviço'],
+    ])('presents an interrupted manual run as an error in %s (name: %s)', (locale, jobName, taskLabel, recoveryText) => {
       const elements = {};
       const jquery = () => {};
       jquery.get = () => ({ done(callback) {
-        callback({ status: 'interrupted', result: { terminationReason: 'service_restart' } });
+        callback({ status: 'interrupted', jobName, result: { terminationReason: 'service_restart' } });
         return { fail() {} };
       } });
       const context = {
@@ -2524,7 +2530,8 @@ describe('Crontab UI', () => {
       context.trackManualRun('test-job', 'interrupted-test-operation');
       expect(elements['info-title'].textContent).toBe(context.i18n.error);
       expect(elements['info-body'].textContent).toContain('interrupted-test-operation');
-      expect(elements['info-body'].textContent).toContain(locale === 'en' ? 'service recovery' : 'recuperação do serviço');
+      expect(elements['info-body'].textContent).toContain(taskLabel);
+      expect(elements['info-body'].textContent).toContain(recoveryText);
     });
 
     it('marks unfinished persisted manual runs as interrupted during recovery', async () => {

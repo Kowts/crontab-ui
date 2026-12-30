@@ -819,11 +819,13 @@ function trackManualRun(jobId, operationId, startedAt) {
       delete trackedManualRuns[operationId];
       refreshDashboardPending();
       try { sessionStorage.removeItem('crontab_ui_manual_run'); } catch (_error) { /* optional persistence */ }
-      var auditOperationId = tr('auditOperationId', { operationId: operationId });
-      var message = run.status === 'completed' ? tr('runSuccess', { auditOperationId: auditOperationId })
-        : run.status === 'cancelled' ? tr('runStopped', { auditOperationId: auditOperationId })
-          : run.status === 'interrupted' ? tr('runInterrupted', { auditOperationId: auditOperationId })
-          : tr('runFailed', { auditOperationId: auditOperationId });
+      var messageKey = run.status === 'completed' ? 'runSuccess'
+        : run.status === 'cancelled' ? 'runStopped'
+          : run.status === 'interrupted' ? 'runInterrupted' : 'runFailed';
+      var message = tr(messageKey, {
+        taskName: run.jobName || jobId,
+        auditOperationId: tr('auditOperationId', { operationId: operationId }),
+      });
       infoMessageBox(message, run.status === 'completed' || run.status === 'cancelled' ? tr('runComplete') : tr('error'));
     }).fail(function(response) {
       if (response && response.status === 429) {
