@@ -19,6 +19,7 @@ function usage() {
 }
 
 async function run(command, args = process.argv.slice(3)) {
+  await crontab.initialiseDatabase();
   if (command === 'migrate') {
     if (args.length) throw new Error('The migrate command takes no arguments');
     const backup = await createBackup();

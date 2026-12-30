@@ -14,3 +14,7 @@ crontabs/logs/*.log
 crontabs/logs/*.jsonl
 crontabs/logs/*.stdout
 crontabs/logs/*.stderr
+crontabs/database.json
+crontabs/runner-environment.json
+crontabs/scheduler-triggers/
+crontabs/dependency-claims/

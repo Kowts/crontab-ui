@@ -69,6 +69,40 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL,HIGH
 
+  postgresql:
+    name: PostgreSQL integration
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: crontab_ui_test
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d crontab_ui_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Run scheduled tasks and the service against PostgreSQL
+        run: npm run test:postgresql
+        env:
+          POSTGRES_TEST_DOCKER: 'true'
+
   docker-scheduler:
     name: Docker scheduler integration
     runs-on: ubuntu-latest

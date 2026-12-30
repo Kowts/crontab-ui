@@ -75,8 +75,13 @@ function fail(error) {
   process.exitCode = 1;
 }
 
-function sendNotification() {
-  crontab.get_crontab(jobId, (error, job) => {
+async function sendNotification() {
+  try {
+    await crontab.initialiseDatabase();
+  } catch (error) {
+    return fail(error);
+  }
+  return crontab.get_crontab(jobId, (error, job) => {
     try {
       if (error) throw error;
       if (!job?.mailing?.profileId) throw new Error('Job has no mail profile');
@@ -128,6 +133,6 @@ function sendNotification() {
   });
 }
 
-if (require.main === module) sendNotification();
+if (require.main === module) void sendNotification();
 
 module.exports = { collectOutputAttachments, formatDuration };

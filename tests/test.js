@@ -5686,6 +5686,7 @@ describe('Application bootstrap', () => {
         if (name === './config/privileges') return { validateProductionPrivileges() {} };
         if (name === './config/file-permissions') return { validateFilePermissions() {} };
         if (name === './config/database') return { resolvedActiveDatabaseConfig: () => ({ engine: 'sqlite' }) };
+        if (name === './config/runner-environment') return { writeRunnerEnvironment() {} };
         if (name === './lib/alerting') return { startWatchdog() { events.push('watchdog'); } };
         throw new Error('Unexpected bootstrap dependency');
       },
@@ -5704,6 +5705,7 @@ describe('Application bootstrap', () => {
         if (name === './config/privileges') return { validateProductionPrivileges: () => { throw new Error('must not run as root'); } };
         if (name === './config/file-permissions') return { validateFilePermissions() {} };
         if (name === './config/database') return { resolvedActiveDatabaseConfig: () => ({ engine: 'sqlite' }) };
+        if (name === './config/runner-environment') return { writeRunnerEnvironment() {} };
         if (name === './lib/alerting') return { startWatchdog() {} };
         throw new Error('Unexpected bootstrap dependency');
       },
@@ -5746,6 +5748,7 @@ describe('Application bootstrap', () => {
         if (name === './config/database') {
           return { resolvedActiveDatabaseConfig: () => ({ engine: 'sqlite' }) };
         }
+        if (name === './config/runner-environment') return { writeRunnerEnvironment() {} };
         if (name === './lib/alerting') {
           return { startWatchdog() {} };
         }
