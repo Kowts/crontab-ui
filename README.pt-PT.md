@@ -17,6 +17,7 @@ Este fork estende a interface visual original de gestão de crontab com controlo
 - Um calendário semanal das execuções previstas das tarefas visíveis e activas cuja configuração actual está publicada, agrupadas por tarefa e dia no fuso horário do servidor.
 - Uma secção “Agendadas sem execução hoje” que distingue tarefas em atraso de horários ainda por ocorrer. Qualquer execução que tenha arrancado conta, incluindo execuções manuais e por dependência; tentativas bloqueadas e tarefas `@reboot` são excluídas.
 - A secção “Agendadas sem execução hoje” inclui uma acção Executar condicionada pelas permissões, permitindo iniciar de imediato uma tarefa atrasada sem sair do painel.
+- A lista mostra oito tarefas por página e actualiza-se sem recarregar o painel: ao iniciar ou terminar uma execução manual e a cada 15 segundos enquanto o painel estiver visível.
 - Parâmetros tipados para execuções manuais de tarefas estruturadas, com validação no servidor, pré-visualização dos argumentos e registo dos valores no histórico.
 - `process_code` obrigatório na criação e edição das tarefas para identificação conjunta pela Automation Hub, sem substituir o ID interno da tarefa.
 - Suporte opcional a PostgreSQL com migração controlada, schema dedicado e configuração pendente até reiniciar.

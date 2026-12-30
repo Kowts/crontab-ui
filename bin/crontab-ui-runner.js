@@ -28,6 +28,7 @@ async function main() {
     exitCode = 1;
   }
   try {
+    await crontab.waitForDependentRuns();
     await crontab.flushDatabaseWrites();
   } catch (error) {
     console.error('Unable to persist scheduled execution changes:', error.message);

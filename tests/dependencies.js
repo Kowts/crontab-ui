@@ -4,6 +4,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const {
   normaliseDependencies,
   validateDependencyGraph,
@@ -149,6 +150,34 @@ describe('process dependency execution', () => {
       trigger: 'dependency',
       dependencySourceJobId: source._id,
     });
+  });
+
+  it.each([
+    ['completed', 0, 'success', 0],
+    ['failed', 7, 'error', 1],
+  ])('persists the whole dependency chain before the scheduled runner exits with a %s source', async (sourceStatus, sourceExit, condition, runnerExit) => {
+    const node = `"${process.execPath}"`;
+    const source = await createJob(`runner-source-${sourceStatus}`, `${node} -e "process.exit(${sourceExit})"`);
+    const target = await createJob(`runner-target-${sourceStatus}`, `${node} -e "setTimeout(() => process.exit(8), 500)"`,
+      [{ jobId: source._id, condition, mode: 'after', validityMinutes: null }]);
+    const last = await createJob(`runner-last-${sourceStatus}`, `${node} -e "setTimeout(() => {}, 500)"`,
+      [{ jobId: target._id, condition: 'error', mode: 'after', validityMinutes: null }]);
+
+    const runner = spawnSync(process.execPath, [path.join(__dirname, '../bin/crontab-ui-runner.js'), source._id], {
+      encoding: 'utf8',
+      timeout: 8000,
+    });
+    expect(runner.error).toBeUndefined();
+    expect(runner.status, runner.stderr).toBe(runnerExit);
+    expect(crontab.getExecutionPanel(source).history).toMatchObject([
+      { trigger: 'scheduled', status: sourceStatus, exitCode: sourceExit },
+    ]);
+    expect(crontab.getExecutionPanel(target).history).toMatchObject([
+      { trigger: 'dependency', status: 'failed', exitCode: 8, dependencySourceJobId: source._id },
+    ]);
+    expect(crontab.getExecutionPanel(last).history).toMatchObject([
+      { trigger: 'dependency', status: 'completed', exitCode: 0, dependencySourceJobId: target._id },
+    ]);
   });
 
   it('exports a configuration without task dependencies', async () => {

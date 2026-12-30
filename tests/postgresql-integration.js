@@ -74,7 +74,7 @@ describe.skipIf(!available)('PostgreSQL integration', () => {
   it.each([
     ['completed', 'echo scheduled-postgresql', 0],
     ['failed', 'exit 7', 7],
-  ])('starts a scheduled PostgreSQL task in a fresh runner and persists its %s result', async (status, command, exitCode) => {
+  ])('persists a %s scheduled PostgreSQL task and its dependent in a fresh runner', async (status, command, exitCode) => {
     const schema = `runner_${randomUUID().replace(/-/g, '')}`;
     const dataDir = mkdtempSync(path.join(tmpdir(), 'cron-pg-runner-'));
     const client = await pool.connect();
@@ -84,8 +84,15 @@ describe.skipIf(!available)('PostgreSQL integration', () => {
       await pool.query(`CREATE SCHEMA "${schema}"`);
       await pool.query(schemaSql(schema));
       const job = { _id: 'postgres-scheduled', name: 'Scheduled PostgreSQL', command, schedule: '* * * * *' };
-      await pool.query(`INSERT INTO "${schema}".jobs (id, document, created_at) VALUES ($1, $2, $3)`,
-        [job._id, job, Date.now()]);
+      const dependent = {
+        _id: 'postgres-dependent',
+        name: 'PostgreSQL dependent',
+        command: `"${process.execPath}" -e "setTimeout(() => {}, 400)"`,
+        schedule: '* * * * *',
+        dependencies: [{ jobId: job._id, condition: exitCode === 0 ? 'success' : 'error', mode: 'after', validityMinutes: null }],
+      };
+      await pool.query(`INSERT INTO "${schema}".jobs (id, document, created_at) VALUES ($1, $2, $3), ($4, $5, $3)`,
+        [job._id, job, Date.now(), dependent._id, dependent]);
 
       const runner = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'crontab-ui-runner.js'), job._id], {
         cwd: dataDir,
@@ -102,12 +109,18 @@ describe.skipIf(!available)('PostgreSQL integration', () => {
           POSTGRES_SCHEMA: schema,
         },
         encoding: 'utf8',
-        timeout: 5000,
+        timeout: 8000,
       });
       expect(runner.error).toBeUndefined();
       expect(runner.status, runner.stderr).toBe(exitCode === 0 ? 0 : 1);
-      const result = await pool.query(`SELECT trigger, status, exit_code FROM "${schema}".executions WHERE job_id = $1`, [job._id]);
-      expect(result.rows).toEqual([{ trigger: 'scheduled', status, exit_code: exitCode }]);
+      const result = await pool.query(`
+        SELECT job_id, trigger, status, exit_code, dependency_source_job_id
+        FROM "${schema}".executions ORDER BY job_id
+      `);
+      expect(result.rows).toEqual([
+        { job_id: dependent._id, trigger: 'dependency', status: 'completed', exit_code: 0, dependency_source_job_id: job._id },
+        { job_id: job._id, trigger: 'scheduled', status, exit_code: exitCode, dependency_source_job_id: null },
+      ]);
     } finally {
       await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       rmSync(dataDir, { recursive: true, force: true });

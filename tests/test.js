@@ -2034,12 +2034,53 @@ describe('Crontab UI', () => {
       try {
         const dashboard = await request(app).get('/').expect(200);
         const section = dashboard.text.match(
-          /<article class="dashboard-panel dashboard-not-run-today">[\s\S]*?<\/article>/,
+          /<article\b[^>]*\bid="dashboard-pending"[^>]*>[\s\S]*?<\/article>/,
         )?.[0] || '';
         expect(section).toContain('Every active task scheduled for today has started.');
         expect(section).not.toContain(job.name);
+        const refreshed = await request(app).get('/dashboard/pending').expect(200);
+        expect(refreshed.body.html).toContain('Every active task scheduled for today has started.');
+        expect(refreshed.body.html).not.toContain(job.name);
       } finally {
         crontab.crontabs = original;
+      }
+    });
+
+    it('serves all pending tasks across pages and clamps the page when scheduled runs start', async () => {
+      const jobs = Array.from({ length: 16 }, (_, index) => {
+        const suffix = String(index + 1).padStart(2, '0');
+        return { _id: `pending-page-${suffix}`, name: `Pending task ${suffix}`, schedule: '* * * * *' };
+      });
+      const active = {};
+      const originalCrontabs = crontab.crontabs;
+      const originalActiveRuns = crontab.listActiveRuns;
+      crontab.crontabs = (callback) => callback(jobs);
+      crontab.listActiveRuns = () => active;
+      try {
+        const first = await request(app).get('/').expect(200);
+        expect(first.text).toContain('1–8 of 16');
+        expect(first.text).toContain('data-pending-page="2"');
+        const initialSecond = await request(app).get('/?pendingPage=2').expect(200);
+        expect(initialSecond.text).toContain('9–16 of 16');
+
+        const second = await request(app).get('/dashboard/pending?pendingPage=2').expect(200);
+        expect(second.headers['cache-control']).toBe('no-store');
+        expect(second.body.page).toBe(2);
+        expect(second.body.jobs.map((job) => job._id)).toEqual(jobs.slice(8).map((job) => job._id));
+        expect(second.body.html).toContain('9–16 of 16');
+        expect(second.body.html).not.toContain('Pending task 08');
+
+        jobs.slice(8).forEach((job) => {
+          active[job._id] = { trigger: 'scheduled', status: 'running', startedAt: Date.now() };
+        });
+        const refreshed = await request(app).get('/dashboard/pending?pendingPage=2').expect(200);
+        expect(refreshed.body.page).toBe(1);
+        expect(refreshed.body.jobs.map((job) => job._id)).toEqual(jobs.slice(0, 8).map((job) => job._id));
+        expect(refreshed.body.html).toContain('<h2>8</h2>');
+        expect(refreshed.body.html).not.toContain('dashboard-pending-pager');
+      } finally {
+        crontab.crontabs = originalCrontabs;
+        crontab.listActiveRuns = originalActiveRuns;
       }
     });
 
@@ -2244,7 +2285,7 @@ describe('Crontab UI', () => {
       try {
         const dashboard = await request(app).get('/').expect(200);
         const section = dashboard.text.match(
-          /<article class="dashboard-panel dashboard-not-run-today">[\s\S]*?<\/article>/,
+          /<article\b[^>]*\bid="dashboard-pending"[^>]*>[\s\S]*?<\/article>/,
         )?.[0] || '';
         expect(section).toContain('Every active task scheduled for today has started.');
         expect(section).not.toContain(job.name);

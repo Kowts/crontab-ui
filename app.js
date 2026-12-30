@@ -390,18 +390,9 @@ function visibleJobs(req, callback) {
 }
 
 function operationsDashboard(docs, isAdmin) {
-  const now = new Date();
-  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const jobNames = new Map(docs.map((job) => [job._id, job.name || job._id]));
   const jobProcessCodes = new Map(docs.map((job) => [job._id, job.process_code || null]));
   const failureCounts = crontab.countConsecutiveFailuresByJob(docs.map((job) => job._id));
-  const startedExecutionsToday = crontab.listLatestStartedExecutionsAfter(
-    docs.map((job) => job._id), dayStart,
-  );
-  const activeRuns = crontab.listActiveRuns(docs.map((job) => job._id));
-  const executionAttemptsToday = crontab.listLatestExecutionAttemptsAfter(
-    docs.map((job) => job._id), dayStart,
-  );
   const executionDashboard = crontab.getExecutionDashboard(
     docs.map((job) => job._id), Date.now() - (24 * 60 * 60 * 1000), 8,
   );
@@ -442,27 +433,6 @@ function operationsDashboard(docs, isAdmin) {
       return (right.lastRun?.completedAt || 0) - (left.lastRun?.completedAt || 0);
     })
     .slice(0, 5);
-  const missingToday = docs
-    .filter((job) => !startedExecutionsToday[job._id]
-      && !(activeRuns[job._id] && activeRuns[job._id].startedAt >= dayStart))
-    .map((job) => {
-      const schedule = crontab.getScheduledDayState(job, now);
-      const latestAttempt = executionAttemptsToday[job._id];
-      const dependencyState = job.dependencyState?.blocked ? job.dependencyState.reason : null;
-      const blockedReason = dependencyState
-        || (latestAttempt?.status === 'blocked' ? latestAttempt.dependencyReason : null);
-      return schedule ? {
-        id: job._id,
-        name: job.name || job._id,
-        processCode: job.process_code || null,
-        canRun: Boolean(job.permissions?.execute),
-        blockedReason,
-        ...schedule,
-      } : null;
-    })
-    .filter(Boolean)
-    .sort((left, right) => Number(right.overdue) - Number(left.overdue)
-      || left.scheduledAt.localeCompare(right.scheduledAt));
   const targets = crontab.listExecutionTargets();
   const agentTarget = targets.find((target) => target.id === 'ubuntu-local');
   const environments = isAdmin ? crontab.listExecutionEnvironments({ limit: 100 }) : [];
@@ -487,8 +457,6 @@ function operationsDashboard(docs, isAdmin) {
     },
     upcoming,
     attention,
-    notRunToday: missingToday.slice(0, 8),
-    notRunTodayTotal: missingToday.length,
     scheduler: currentSchedulerHealth(),
     environments: isAdmin ? {
       total: environments.length,
@@ -499,6 +467,41 @@ function operationsDashboard(docs, isAdmin) {
     } : null,
     agent: agentTarget ? { status: agentTarget.healthStatus, version: agentTarget.agentVersion } : null,
   };
+}
+
+function dashboardPendingPage(docs, requestedPage) {
+  const now = new Date();
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const jobIds = docs.map((job) => job._id);
+  const started = crontab.listLatestStartedExecutionsAfter(jobIds, dayStart);
+  const attempts = crontab.listLatestExecutionAttemptsAfter(jobIds, dayStart);
+  const missing = docs
+    .filter((job) => !started[job._id] && !(
+      ['running', 'pending'].includes(job.lastRun?.status) && job.lastRun.startedAt >= dayStart
+    ))
+    .map((job) => {
+      const schedule = crontab.getScheduledDayState(job, now);
+      if (!schedule) return null;
+      const latestAttempt = attempts[job._id];
+      return {
+        id: job._id,
+        name: job.name || job._id,
+        processCode: job.process_code || null,
+        canRun: Boolean(job.permissions?.execute),
+        blockedReason: (job.dependencyState?.blocked ? job.dependencyState.reason : null)
+          || (latestAttempt?.status === 'blocked' ? latestAttempt.dependencyReason : null),
+        ...schedule,
+      };
+    })
+    .filter(Boolean)
+    .sort((left, right) => Number(right.overdue) - Number(left.overdue)
+      || left.scheduledAt.localeCompare(right.scheduledAt) || left.id.localeCompare(right.id));
+  const pageSize = 8;
+  const pageCount = Math.max(1, Math.ceil(missing.length / pageSize));
+  const number = typeof requestedPage === 'string' && /^\d+$/.test(requestedPage) ? Number(requestedPage) : 1;
+  const page = Math.min(pageCount, Math.max(1, number));
+  const offset = (page - 1) * pageSize;
+  return { page, pageCount, offset, total: missing.length, items: missing.slice(offset, offset + pageSize) };
 }
 
 function taskPageContext(req, res, docs, currentPage) {
@@ -526,7 +529,28 @@ app.get(routes.root, requireRole('viewer'), (req, res) => {
     const currentRole = app.locals.authEnabled ? roleForRequest(req) : 'admin';
     const context = taskPageContext(req, res, docs, 'dashboard');
     context.dashboard = serializeForHtml(operationsDashboard(docs, currentRole === 'admin'));
+    context.pending = dashboardPendingPage(docs, req.query.pendingPage);
     res.render('dashboard', context);
+  });
+});
+
+app.get(routes.dashboard_pending, requireRole('viewer'), (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  visibleJobs(req, (docs) => {
+    const pending = dashboardPendingPage(docs, req.query.pendingPage);
+    const executableIds = new Set(pending.items.filter((item) => item.canRun).map((item) => item.id));
+    const jobs = docs.filter((job) => executableIds.has(job._id)).map((job) => ({
+      _id: job._id,
+      name: job.name,
+      execution_mode: job.execution_mode,
+      structured_execution: job.structured_execution,
+      dependencyState: job.dependencyState,
+      lastRun: job.lastRun,
+    }));
+    res.render('dashboard-pending', { pending, dayjs, dashboardUrl: routes.root, tasksUrl: routes.tasks_ui }, (error, html) => {
+      if (error) return next(error);
+      return res.json({ page: pending.page, html, jobs });
+    });
   });
 });
 

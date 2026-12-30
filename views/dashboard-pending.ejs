@@ -1,0 +1,42 @@
+<div class="dashboard-panel-heading">
+  <div><span class="dashboard-kicker"><i class="bi bi-calendar-minus me-1" aria-hidden="true"></i><%= t('dashboardNotRunToday') %></span><h2><%= pending.total %></h2></div>
+  <span class="dashboard-window"><%= t('dashboardScheduledToday') %></span>
+</div>
+<% if (pending.items.length) { %>
+  <ol class="dashboard-task-list dashboard-not-run-list" start="<%= pending.offset + 1 %>">
+    <% pending.items.forEach(function(item) { %>
+      <li class="<%= item.blockedReason ? 'is-blocked' : item.overdue ? 'is-overdue' : 'is-pending' %>">
+        <a class="dashboard-task-link" data-pending-focus="task-<%= item.id %>" href="<%= tasksUrl + '?q=' + encodeURIComponent(item.name) + '&task=' + encodeURIComponent(item.id) %>">
+          <span class="dashboard-task-dot <%= item.blockedReason ? 'is-blocked' : item.overdue ? 'is-overdue' : 'is-pending' %>" aria-hidden="true"></span>
+          <div>
+            <strong><%= item.name %></strong>
+            <% if (item.processCode) { %><code class="dashboard-process-code"><%= item.processCode %></code><% } %>
+            <span><% if (item.blockedReason) { %><%= t('dependencyBlockedReason', { reason: item.blockedReason.message || item.blockedReason.code }) %><% } else { %><%= t(item.overdue ? 'dashboardScheduledOverdue' : 'dashboardScheduledPending', { time: dayjs(item.scheduledAt).format('HH:mm') }) %><% } %></span>
+          </div>
+          <time datetime="<%= item.scheduledAt %>"><%= dayjs(item.scheduledAt).fromNow() %></time>
+        </a>
+        <% if (item.canRun) { %>
+          <div class="dashboard-task-actions">
+            <button type="button" class="btn btn-sm btn-run dashboard-task-run" title="<%= t('runNow') %>" aria-label="<%= t('runNow') %>" data-action="run" data-id="<%= item.id %>" data-pending-focus="run-<%= item.id %>"><i class="bi bi-play-fill" aria-hidden="true"></i><span><%= t('run') %></span></button>
+          </div>
+        <% } %>
+      </li>
+    <% }); %>
+  </ol>
+  <% if (pending.pageCount > 1) { %>
+    <nav class="dashboard-pending-pager" aria-label="<%= t('dashboardNotRunToday') %>">
+      <span class="dashboard-pending-range"><%= t('dashboardPendingRange', { first: pending.offset + 1, last: pending.offset + pending.items.length, total: pending.total }) %></span>
+      <div class="dashboard-pending-nav">
+        <% [ { page: pending.page - 1, label: 'previous', icon: 'chevron-left' }, { page: pending.page + 1, label: 'next', icon: 'chevron-right' } ].forEach(function(link) { %>
+          <% if (link.page > 0 && link.page <= pending.pageCount) { %>
+            <a class="btn btn-sm btn-outline-secondary" data-pending-page="<%= link.page %>" data-pending-focus="<%= link.label %>" href="<%= dashboardUrl %>?pendingPage=<%= link.page %>#dashboard-pending"><i class="bi bi-<%= link.icon %>" aria-hidden="true"></i> <%= t(link.label) %></a>
+          <% } else { %>
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled><i class="bi bi-<%= link.icon %>" aria-hidden="true"></i> <%= t(link.label) %></button>
+          <% } %>
+        <% }); %>
+      </div>
+    </nav>
+  <% } %>
+<% } else { %>
+  <div class="dashboard-panel-empty"><i class="bi bi-calendar-check" aria-hidden="true"></i><p><%= t('dashboardNotRunTodayEmpty') %></p></div>
+<% } %>

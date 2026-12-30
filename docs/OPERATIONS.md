@@ -314,6 +314,9 @@ Structured tasks can declare manual run parameters (see [EXECUTION_ENVIRONMENTS.
   `completed`, `failed`, `timeout`, `cancelled`, `output_limit` or `interrupted`.
 - With PostgreSQL, the scheduled runner waits for the database before looking up the task
   and for queued history writes before exiting, including when a task fails.
+- A scheduled runner waits for the `after` dependency chain it starts, including downstream
+  tasks. Each task records its own result; the runner's exit status still reflects the
+  scheduled task, not the result of its dependents.
 - The published schedule is mirrored to `<data>/schedule/` after each confirmed publication and
   restored (validated with `supercronic -test`) when the scheduler starts, so it survives
   `docker restart` and recreating the container. If the copy is invalid it is not installed

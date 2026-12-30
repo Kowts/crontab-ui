@@ -4,6 +4,7 @@ var crontabs = [];
 var routes = {};
 var i18n = {};
 var trackedManualRuns = {};
+var refreshDashboardPending = function() {};
 
 function tr(key, values) {
   var text = i18n[key] || key;
@@ -51,6 +52,8 @@ function initPage() {
   $.ajaxSetup({ headers: { 'X-CSRF-Token': csrfToken() } });
   var dashboardRefresh = document.getElementById('dashboard-refresh');
   if (dashboardRefresh) dashboardRefresh.addEventListener('click', function() { window.location.reload(); });
+  var pendingPanel = document.getElementById('dashboard-pending');
+  if (pendingPanel) refreshDashboardPending = initDashboardPending(pendingPanel);
   loadExecutionEnvironments();
   var executionMode = document.getElementById('job-execution-mode');
   if (executionMode) executionMode.addEventListener('change', function() { setJobExecutionMode(executionMode.value); });
@@ -573,6 +576,101 @@ function retryAfterDelayMs(value, now) {
   return 30000;
 }
 
+function initDashboardPending(panel) {
+  var content = panel.querySelector('[data-pending-content]');
+  var error = panel.querySelector('[data-pending-error]');
+  var page = Number(panel.dataset.page);
+  var previousHtml;
+  var timer;
+  var loading = false;
+  var queued = false;
+  var retryAt = 0;
+  var refreshInterval = 15000;
+
+  function schedule(delay) {
+    clearTimeout(timer);
+    if (!document.hidden) timer = setTimeout(refresh, delay);
+  }
+
+  function refresh() {
+    if (document.hidden) return;
+    if (loading) {
+      queued = true;
+      return;
+    }
+    if (retryAt > Date.now()) {
+      schedule(retryAt - Date.now());
+      return;
+    }
+    clearTimeout(timer);
+    loading = true;
+    var requestedPage = page;
+    $.ajax({
+      url: routes.dashboard_pending,
+      data: { pendingPage: requestedPage },
+      dataType: 'json',
+      timeout: 10000,
+    }).done(function(result) {
+      if (requestedPage !== page) return;
+      retryAt = 0;
+      error.hidden = true;
+      page = result.page;
+      panel.dataset.page = String(page);
+      var focused = content.contains(document.activeElement) ? document.activeElement : null;
+      var replaced = result.html !== previousHtml;
+      if (replaced) {
+        content.innerHTML = result.html;
+        previousHtml = result.html;
+      }
+      result.jobs.forEach(function(job) {
+        var existing = crontabs.find(function(item) { return item._id === job._id; });
+        if (existing) {
+          if (existing.lastRun && trackedManualRuns[existing.lastRun.operationId]) job.lastRun = existing.lastRun;
+          Object.assign(existing, job);
+        } else {
+          crontabs.push(job);
+        }
+        updateTaskRunButton(job._id, job.lastRun);
+      });
+      if (replaced && focused) {
+        var match = Array.from(content.querySelectorAll('[data-pending-focus], [data-cancel-run-job]')).find(function(element) {
+          return focused.dataset.pendingFocus ? element.dataset.pendingFocus === focused.dataset.pendingFocus
+            : focused.dataset.cancelRunJob && element.dataset.cancelRunJob === focused.dataset.cancelRunJob;
+        });
+        (match && !match.disabled ? match : panel).focus({ preventScroll: true });
+      }
+    }).fail(function(response) {
+      if (response.status === 429) {
+        retryAt = Date.now() + retryAfterDelayMs(response.getResponseHeader('Retry-After'));
+      }
+      error.textContent = tr('dashboardPendingRefreshFailed');
+      error.hidden = false;
+    }).always(function() {
+      loading = false;
+      if (queued) {
+        queued = false;
+        refresh();
+      } else {
+        schedule(Math.max(refreshInterval, retryAt - Date.now()));
+      }
+    });
+  }
+
+  panel.addEventListener('click', function(event) {
+    var link = event.target.closest('[data-pending-page]');
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    page = Number(link.dataset.pendingPage);
+    refresh();
+  });
+  document.addEventListener('visibilitychange', function() {
+    if (document.hidden) clearTimeout(timer);
+    else refresh();
+  });
+  schedule(refreshInterval);
+  return refresh;
+}
+
 function lastResultForStatus(status) {
   if (status === 'completed') return 'success';
   if (status === 'running' || status === 'pending') return 'running';
@@ -685,6 +783,7 @@ function trackManualRun(jobId, operationId, startedAt) {
     operationId: operationId, jobId: jobId, trigger: 'manual',
     status: 'running', startedAt: startedAt || Date.now(),
   });
+  refreshDashboardPending();
   if ($.fn && $.fn.dataTable && $.fn.dataTable.isDataTable('#main_table')) $('#main_table').DataTable().draw(false);
   try { sessionStorage.setItem('crontab_ui_manual_run', JSON.stringify({ jobId: jobId, operationId: operationId })); } catch (_error) { /* optional persistence */ }
   // Long runs back off so a single tab stays well inside the global request quota.
@@ -718,6 +817,7 @@ function trackManualRun(jobId, operationId, startedAt) {
       updateTaskRunState(jobId, run);
       if ($.fn && $.fn.dataTable && $.fn.dataTable.isDataTable('#main_table')) $('#main_table').DataTable().draw(false);
       delete trackedManualRuns[operationId];
+      refreshDashboardPending();
       try { sessionStorage.removeItem('crontab_ui_manual_run'); } catch (_error) { /* optional persistence */ }
       var auditOperationId = tr('auditOperationId', { operationId: operationId });
       var message = run.status === 'completed' ? tr('runSuccess', { auditOperationId: auditOperationId })

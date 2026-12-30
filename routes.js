@@ -4,6 +4,7 @@ const baseUrl = (process.env.BASE_URL || '').replace(/\/+$/, '').trim();
 
 const routes = {
   root: '/',
+  dashboard_pending: '/dashboard/pending',
   tasks_ui: '/tasks',
   calendar_ui: '/calendar',
   health: '/healthz',

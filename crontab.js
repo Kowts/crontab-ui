@@ -510,8 +510,34 @@ function shouldSendMail(mailing, failed) {
 
 let dispatchMailer = defaultMailerSpawn;
 
-const dependentStartsInProgress = new Set();
+const dependentRunsInProgress = new Map();
 const dependencyPropagationInProgress = new Set();
+
+exports.waitForDependentRuns = async () => {
+  while (dependentRunsInProgress.size) {
+    await Promise.all(dependentRunsInProgress.values());
+  }
+};
+
+function startDependentRun(jobId, sourceJobId) {
+  let resolveCompletion;
+  const completion = new Promise((resolve) => { resolveCompletion = resolve; });
+  dependentRunsInProgress.set(jobId, completion);
+  const finish = () => {
+    dependentRunsInProgress.delete(jobId);
+    resolveCompletion();
+  };
+  try {
+    exports.runjob(jobId, {
+      trigger: 'dependency',
+      actor: 'dependency',
+      sourceJobId,
+    }, finish, { trigger: 'dependency', sourceJobId });
+  } catch (error) {
+    finish();
+    throw error;
+  }
+}
 
 function getDependencyState(job, now = Date.now()) {
   return evaluateDependencies(job, db.getAllData(), db, now);
@@ -616,15 +642,8 @@ function reevaluateDependents(sourceJobId) {
       }
       const hasAfterMode = job.dependencies.some((dependency) =>
         dependency.jobId === sourceJobId && dependency.mode === 'after');
-      if (hasAfterMode && !dependentStartsInProgress.has(job._id)) {
-        dependentStartsInProgress.add(job._id);
-        exports.runjob(job._id, {
-          trigger: 'dependency',
-          actor: 'dependency',
-          sourceJobId,
-        }, () => {
-          dependentStartsInProgress.delete(job._id);
-        }, { trigger: 'dependency', sourceJobId });
+      if (hasAfterMode && !dependentRunsInProgress.has(job._id)) {
+        startDependentRun(job._id, sourceJobId);
       }
     }
   } catch (error) {
