@@ -349,6 +349,7 @@ The text next to an overdue task tells where to look:
 | no scheduler trigger recorded today | The runner was never called | Check that cron is active, that the task is in `crontab -l` of the service user, and the time zone |
 | … the task has unpublished changes | The same, and the schedule may not be installed | Publish the crontab |
 | triggered at … but did not start | The runner was called and refused or failed to start the task | Search the audit log for `scheduled_run` or `execution_dispatch` |
+| triggered at … (`SCRIPT_PATH_NOT_FOUND`, `WORKING_DIRECTORY_NOT_FOUND`, `…_NOT_ACCESSIBLE`) | The file or directory is missing, or the service account cannot reach it | Correct the path in the task. Arguments go in their own fields, not after the script |
 | triggered at …; the result was not recorded | The task may have run | Check its effects before running it again |
 
 ```bash

@@ -348,6 +348,7 @@ describe('Native trusted group paths', () => {
       },
       statSync(filename) {
         const stat = files.get(filename);
+        if (stat?.denied) throw Object.assign(new Error('denied'), { code: 'EACCES' });
         if (!stat) throw Object.assign(new Error('missing'), { code: 'ENOENT' });
         return stat;
       },
@@ -414,6 +415,44 @@ describe('Native trusted group paths', () => {
       .toThrow('Structured task arguments are invalid');
     expect(() => policy.prepareStructuredExecution(parameterised, environment, { ...options, arguments: ['a\0b'] }))
       .toThrow('Structured task arguments are invalid');
+  });
+
+  it('says which path is missing or not accessible, without the path itself', () => {
+    const failure = (changes, target = environment) => {
+      try {
+        policy.prepareStructuredExecution({ structured_execution: { ...job.structured_execution, ...changes } }, target, options);
+      } catch (error) {
+        return { message: error.message, code: error.code, statusCode: error.statusCode };
+      }
+      return null;
+    };
+    expect(failure({ script_path: '/opt/etl/jobs/other.py' })).toEqual({
+      message: 'The script path does not exist', code: 'SCRIPT_PATH_NOT_FOUND', statusCode: 422,
+    });
+    expect(failure({ script_path: '/opt/etl/jobs/main.py /var/backups --days 14' })).toEqual({
+      message: 'The script path does not exist. It seems to include arguments; add each one with "Add argument"',
+      code: 'SCRIPT_PATH_NOT_FOUND', statusCode: 422,
+    });
+    expect(failure({ working_directory: '/opt/etl/missing' })).toMatchObject({
+      message: 'The working directory does not exist', code: 'WORKING_DIRECTORY_NOT_FOUND',
+    });
+    expect(failure({}, { ...environment, executablePath: '/opt/etl/venv/bin/python4' })).toMatchObject({ code: 'RUNTIME_PATH_NOT_FOUND' });
+    expect(failure({ script_path: '/opt/etl/jobs' })).toMatchObject({ message: 'The script path is not a file' });
+    files.get('/opt/etl/jobs/main.py').denied = true;
+    expect(failure({})).toMatchObject({ message: 'The service account cannot access the script path', code: 'SCRIPT_PATH_NOT_ACCESSIBLE' });
+  });
+
+  it('recognises arguments after the script by the same rule in the form and on the server', () => {
+    const browser = { $: () => {}, document: { addEventListener() {}, getElementById: () => null } };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/script.js'), 'utf8'), browser);
+    const { scriptPathHasArguments } = require('../config/structured-tasks');
+    for (const [value, expected] of [
+      ['/opt/app/main.py /var/backups --days 14', true], ['/opt/app/main.py 14', true], ['/opt/app/tool --verbose', true],
+      ['/opt/app/main.py', false], ['/opt/my scripts/main.py', false], ['/opt/app-2/tool', false], ['', false],
+    ]) {
+      expect(scriptPathHasArguments(value), value).toBe(expected);
+      expect(browser.scriptPathHasArguments(value), value).toBe(expected);
+    }
   });
 
   it('keeps group-write rejected by default and never applies the exception to container-local', () => {

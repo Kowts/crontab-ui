@@ -1126,6 +1126,11 @@ function fillStructuredExecution(execution) {
   updateStructuredPreview();
 }
 
+// The server gives the same advice when the run fails (config/structured-tasks.js).
+function scriptPathHasArguments(value) {
+  return typeof value === 'string' && /\.[A-Za-z0-9]+\s+\S|\s[-/]/.test(value);
+}
+
 function updateStructuredPreview() {
   var output = document.getElementById('job-structured-preview');
   if (!output) return;
@@ -1133,6 +1138,8 @@ function updateStructuredPreview() {
   var environment = executionEnvironments.find(function(item) { return item.id === environmentId; });
   var script = $('#job-script-path').val();
   var args = readStructuredArguments();
+  var scriptWarning = document.getElementById('job-script-path-warning');
+  if (scriptWarning) scriptWarning.textContent = scriptPathHasArguments(script) ? tr('scriptPathArgumentsWarning') : '';
   output.textContent = JSON.stringify(environment ? [environment.executable_path, script].concat(args) : [script].concat(args), null, 2);
   if (runParametersClient()) runParametersClient().setEditorTarget(environment ? environment.target_id : null);
   var warning = document.getElementById('job-environment-warning');

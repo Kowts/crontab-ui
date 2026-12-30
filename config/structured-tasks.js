@@ -19,6 +19,12 @@ function assertRunParametersSupported(definition, targetId) {
   }
 }
 
+// Text after the script, such as "/opt/etl/main.py --days 14", is taken as part of the file name
+// because there is no shell to split it. public/js/script.js warns with the same rule.
+function scriptPathHasArguments(value) {
+  return typeof value === 'string' && /\.[A-Za-z0-9]+\s+\S|\s[-/]/.test(value);
+}
+
 function validateStructuredTask(value, maximumTimeoutMs) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
     || Object.keys(value).some((key) => !taskFields.has(key))) {
@@ -61,4 +67,4 @@ function validateStructuredTask(value, maximumTimeoutMs) {
   return definition;
 }
 
-module.exports = { assertRunParametersSupported, validateStructuredTask };
+module.exports = { assertRunParametersSupported, scriptPathHasArguments, validateStructuredTask };
