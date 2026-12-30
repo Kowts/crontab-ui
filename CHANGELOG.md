@@ -20,6 +20,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- With PostgreSQL, scheduled runs recorded by the runner now appear without restarting the service. The service kept the history it had read at start-up, so tasks that had run stayed in “Scheduled without a run today”.
+- With PostgreSQL, history retention no longer deletes the runs recorded by other processes.
+- With PostgreSQL, tasks that start after several prerequisites now start when those end in different runners, and only once.
+- The scheduled runner now receives the database settings, allowlists and limits of the service (`runner-environment.json`). Settings that existed only in the service environment were lost, and the runner could open SQLite instead of PostgreSQL.
+- Scheduled `native-local` tasks edited since the last restart are no longer rejected as changed when the database is PostgreSQL.
+- The scheduled runner waits up to 60 s (`DATABASE_CONNECT_RETRY_MS`) for PostgreSQL instead of giving up on the first failed connection, and reports every history record it could not save.
+- A PostgreSQL restart or a failed background write no longer ends the service process.
+- Notification emails and the user administration CLI wait for PostgreSQL before reading from it.
+- “Scheduled without a run today” states whether the scheduler called an overdue task and why it did not start. `/diagnostics` reports `scheduler.lastTriggeredAt`.
+- Docker Compose accepts `TZ`; schedules in the container always followed UTC.
 - Dashboard tasks blocked by unmet dependencies now explain the scheduler did attempt the task and show the blocking reason instead of appearing silently stuck in “Scheduled without a run today”.
 - PostgreSQL startup now validates required environment fields and quoted identifiers, and no longer falls back silently to SQLite when saved configuration is invalid.
 - PostgreSQL user/session persistence now matches SQLite parity for the last-administrator protection, password changes and session revocation.

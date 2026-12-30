@@ -9,6 +9,8 @@ services:
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
+      # Schedules follow this time zone, for example Atlantic/Cape_Verde.
+      TZ: ${TZ:-UTC}
       DATABASE_ENGINE: ${DATABASE_ENGINE:-sqlite}
       SQLITE_DATABASE_PATH: ${SQLITE_DATABASE_PATH:-/crontab-ui/crontabs/crontab.db}
       POSTGRES_HOST: ${POSTGRES_HOST:-}

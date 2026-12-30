@@ -317,6 +317,13 @@ Structured tasks can declare manual run parameters (see [EXECUTION_ENVIRONMENTS.
   `completed`, `failed`, `timeout`, `cancelled`, `output_limit` or `interrupted`.
 - The manual run result dialog shows the task name (or its ID if unnamed) and the
   audit operation ID.
+- Cron does not pass the service environment to the runner. On every start the service writes the
+  settings that the runner needs to `CRON_DB_PATH/runner-environment.json` (mode `0600`), so
+  restart the service after changing them. The file contains `POSTGRES_PASSWORD` when that comes
+  from the environment. It never contains `MAIL_PROFILES_JSON`: scheduled runs can send email only
+  if the scheduler itself provides that variable.
+- With PostgreSQL, the runner retries a failed connection for `DATABASE_CONNECT_RETRY_MS`
+  (default 60000 for the runner, 0 for the service) before it gives up.
 - With PostgreSQL, the scheduled runner waits for the database before looking up the task
   and for queued history writes before exiting, including when a task fails.
 - A scheduled runner waits for the `after` dependency chain it starts, including downstream
@@ -327,6 +334,28 @@ Structured tasks can declare manual run parameters (see [EXECUTION_ENVIRONMENTS.
   `docker restart` and recreating the container. If the copy is invalid it is not installed
   and the start-up log says so. Verify with `GET /diagnostics`
   (`scheduler.running`). Manual runs left running are marked `interrupted`.
+
+### A task stays in "Scheduled without a run today"
+
+The text next to an overdue task tells where to look:
+
+| Text | Meaning | Next step |
+| --- | --- | --- |
+| no scheduler trigger recorded today | The runner was never called | Check that cron is active, that the task is in `crontab -l` of the service user, and the time zone |
+| … the task has unpublished changes | The same, and the schedule may not be installed | Publish the crontab |
+| triggered at … but did not start | The runner was called and refused or failed to start the task | Search the audit log for `scheduled_run` or `execution_dispatch` |
+| triggered at …; the result was not recorded | The task may have run | Check its effects before running it again |
+
+```bash
+systemctl status cron --no-pager
+sudo journalctl -u cron --since today --no-pager | grep crontab-ui-runner
+sudo -u <service-user> crontab -l
+timedatectl
+curl -s http://127.0.0.1:<port>/diagnostics
+grep -E '"type":"(scheduled_run|execution_dispatch)"' <CRON_DB_PATH>/logs/operations.jsonl | tail
+```
+
+Trigger records start with the first run after the upgrade to the release that introduces them.
 
 Examples (schedule / command):
 

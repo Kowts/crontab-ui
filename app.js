@@ -151,7 +151,7 @@ app.get(`${baseUrl}/diagnostics`, (req, res) => {
     hostname: app.get('host'),
     pid: process.pid,
     timestamp: new Date().toISOString(),
-    scheduler: health,
+    scheduler: { ...health, lastTriggeredAt: crontab.lastSchedulerTriggerAt() },
     agent: {
       required: false,
       status: agentTarget?.healthStatus || 'unavailable',
@@ -327,6 +327,9 @@ setupAuth(app, {
   resetLoginRateLimit: (req) => loginRateLimitStore.resetKey(loginRateLimitKey(req)),
 });
 
+// Scheduled runs are recorded by other processes. This makes them visible to the routes below.
+app.use((_req, _res, next) => crontab.withCurrentState(() => next()));
+
 // --- Routes ---
 
 function commandFingerprint(command) {
@@ -469,6 +472,20 @@ function operationsDashboard(docs, isAdmin) {
   };
 }
 
+// Tells apart the reasons for an overdue task: the scheduler never called it, or it did and the
+// task did not start. Only the error code is shown; the message is in the audit log.
+function schedulerTriggerState(job, dayStart) {
+  const trigger = crontab.getSchedulerTrigger(job._id);
+  if (!trigger || trigger.triggeredAt < dayStart) {
+    return { key: job.saved === false ? 'dashboardTriggerUnpublished' : 'dashboardTriggerMissing' };
+  }
+  return {
+    key: trigger.status === 'rejected' ? 'dashboardTriggerRejected' : 'dashboardTriggerUnknown',
+    triggeredAt: trigger.triggeredAt,
+    code: trigger.code || 'NO_RESULT',
+  };
+}
+
 function dashboardPendingPage(docs, requestedPage) {
   const now = new Date();
   const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -490,6 +507,7 @@ function dashboardPendingPage(docs, requestedPage) {
         canRun: Boolean(job.permissions?.execute),
         blockedReason: (job.dependencyState?.blocked ? job.dependencyState.reason : null)
           || (latestAttempt?.status === 'blocked' ? latestAttempt.dependencyReason : null),
+        trigger: schedule.overdue ? schedulerTriggerState(job, dayStart) : null,
         ...schedule,
       };
     })

@@ -71,6 +71,17 @@ describe('Scheduled native dispatch', () => {
     return { task_id: job._id, operation_id: operationId, fingerprint: scheduledFingerprint(job) };
   }
 
+  it('accepts a task whose keys the database returned in another order', async () => {
+    const reversed = (value) => (!value || typeof value !== 'object' || Array.isArray(value) ? value
+      : Object.fromEntries(Object.entries(value).reverse().map(([key, item]) => [key, reversed(item)])));
+    const stored = reversed({ ...job, mailing: { profileId: 'operations', policy: 'always' } });
+    job.mailing = { profileId: 'operations', policy: 'always' };
+    expect(JSON.stringify(stored)).not.toBe(JSON.stringify(job));
+    await client.request('/v1/submit-execution', { ...payload(), fingerprint: scheduledFingerprint(stored) });
+    expect(started).toHaveLength(1);
+    expect(scheduledFingerprint({ ...stored, schedule: '0 0 * * *' })).not.toBe(scheduledFingerprint(job));
+  });
+
   it('authenticates, dispatches once and durably returns the outcome using the same operation ID', async () => {
     const body = payload();
     await client.request('/v1/submit-execution', body);
@@ -192,9 +203,15 @@ describe('Cron runner routing', () => {
     const job = { _id: 'task', execution_mode: targetId ? 'structured' : 'command', structured_execution: { environment_id: 'env' } };
     let finished;
     const done = new Promise((resolve) => { finished = resolve; });
+    const recorded = [];
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../bin/crontab-ui-runner.js'), 'utf8'), {
-      process: { argv: ['node', 'runner', 'task'], exit: finished }, console,
+      process: { argv: ['node', 'runner', 'task'], env: { CRON_DB_PATH: '/private/db' }, exit: finished }, console, __dirname,
       require(name) {
+        if (name === 'path') return path;
+        if (name === '../config/runner-environment') return { applyRunnerEnvironment() {} };
+        if (name === '../lib/scheduler-trigger-store') return {
+          SchedulerTriggerStore: class { write(_id, trigger) { recorded.push(trigger.status); } },
+        };
         if (name === '../crontab') return {
           db_folder: '/private/db', getJobForNativeDispatch: async () => job,
           initialiseDatabase: async () => {},
@@ -210,6 +227,7 @@ describe('Cron runner routing', () => {
       },
     });
     expect(await done).toBe(0);
+    expect(recorded).toEqual(['triggered', 'finished']);
     expect(calls).toEqual([targetId === 'native-local' ? 'delegated' : 'direct']);
   });
 });

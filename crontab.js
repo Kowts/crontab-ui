@@ -35,7 +35,9 @@ const { persistSchedule } = require('./lib/schedule-store');
 const { createLogThrottle } = require('./lib/log-throttle');
 const { normaliseProcessCode, assertProcessCodeUnique } = require('./config/process-code');
 const { ActiveRunStore } = require('./lib/active-run-store');
+const { SchedulerTriggerStore } = require('./lib/scheduler-trigger-store');
 const {
+  MAX_VALIDITY_MINUTES,
   normaliseDependencies,
   validateDependencyGraph,
   evaluateDependencies,
@@ -58,6 +60,8 @@ const activeRunStore = new ActiveRunStore(
     audit({ type: 'execution_state', status: 'failed', error: error.message });
   },
 );
+
+const schedulerTriggers = new SchedulerTriggerStore(dbFolder);
 
 const databaseConfig = resolvedActiveDatabaseConfig(dbFolder);
 const db = databaseConfig.engine === 'postgresql'
@@ -223,10 +227,22 @@ exports.initialiseDatabase = () => {
   return Promise.resolve();
 };
 
-exports.flushDatabaseWrites = () => {
-  if (typeof db.flushWrites === 'function') return db.flushWrites();
+exports.flushDatabaseWrites = (options) => {
+  if (typeof db.flushWrites === 'function') return db.flushWrites(options);
   return Promise.resolve();
 };
+
+// SQLite reads are always current. PostgreSQL is read through a cache, which has to be brought up
+// to date with what other processes recorded before it is shown or used for a decision. If that
+// fails, the caller goes on with the last known state and the failure is audited.
+const refreshErrorLog = createLogThrottle(60 * 1000);
+function withCurrentState(callback) {
+  if (typeof db.refreshRuntimeState !== 'function') return callback();
+  return db.refreshRuntimeState().catch((error) => {
+    if (refreshErrorLog.shouldLog(error.message)) audit({ type: 'database_refresh', status: 'failed', error: error.message });
+  }).then(callback);
+}
+exports.withCurrentState = withCurrentState;
 
 exports.exportConfiguration = (destination) => db.exportConfigurationSnapshot(destination);
 
@@ -305,6 +321,7 @@ exports.remove = (_id, callback = () => {}) => {
   // The alert state belongs to a task that no longer exists; keeping it would leave a row that
   // nothing can clear, since only a successful run clears it.
   db.clearAlert(_id);
+  schedulerTriggers.remove(_id);
 };
 
 exports.crontabs = (callback) => {
@@ -512,6 +529,9 @@ let dispatchMailer = defaultMailerSpawn;
 
 const dependentRunsInProgress = new Map();
 const dependencyPropagationInProgress = new Set();
+const dependencyClaimFolder = path.join(dbFolder, 'dependency-claims');
+// Longer than the widest validity window, after which the same results can no longer start a task.
+const dependencyClaimRetentionMs = (MAX_VALIDITY_MINUTES + 24 * 60) * 60 * 1000;
 
 exports.waitForDependentRuns = async () => {
   while (dependentRunsInProgress.size) {
@@ -617,6 +637,25 @@ function recordBlockedExecution(job, {
   return operationId;
 }
 
+// Two prerequisites that end together are handled by two processes, and both find the dependent
+// task ready. The set of results that made it ready identifies the start; the first process to
+// create the file for that set is the one that starts it.
+function claimDependentRun(job) {
+  const results = job.dependencies.map((dependency) =>
+    `${dependency.jobId}:${db.getLatestExecution(dependency.jobId, { excludeBlocked: true })?.operationId}`).sort();
+  const digest = crypto.createHash('sha256').update(JSON.stringify(results)).digest('hex').slice(0, 32);
+  try {
+    fs.mkdirSync(dependencyClaimFolder, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(dependencyClaimFolder, `${job._id}.${digest}`), '', { flag: 'wx', mode: 0o600 });
+    return true;
+  } catch (error) {
+    if (error.code === 'EEXIST') return false;
+    // Not being able to coordinate must not leave the dependent task without a run.
+    audit({ type: 'dependency', operation: 'claim', jobId: job._id, status: 'failed', error: error.message });
+    return true;
+  }
+}
+
 function reevaluateDependents(sourceJobId) {
   if (dependencyPropagationInProgress.has(sourceJobId)) return;
   dependencyPropagationInProgress.add(sourceJobId);
@@ -642,7 +681,7 @@ function reevaluateDependents(sourceJobId) {
       }
       const hasAfterMode = job.dependencies.some((dependency) =>
         dependency.jobId === sourceJobId && dependency.mode === 'after');
-      if (hasAfterMode && !dependentRunsInProgress.has(job._id)) {
+      if (hasAfterMode && !dependentRunsInProgress.has(job._id) && claimDependentRun(job)) {
         startDependentRun(job._id, sourceJobId);
       }
     }
@@ -779,6 +818,18 @@ function applyRetention() {
   }
 
   try {
+    if (fs.existsSync(dependencyClaimFolder)) {
+      for (const file of fs.readdirSync(dependencyClaimFolder)) {
+        const claim = path.join(dependencyClaimFolder, file);
+        const stat = fs.statSync(claim, { throwIfNoEntry: false });
+        if (stat && stat.mtimeMs < Date.now() - dependencyClaimRetentionMs) fs.rmSync(claim, { force: true });
+      }
+    }
+  } catch (error) {
+    audit({ type: 'retention', status: 'failed', scope: 'dependency_claims', error: error.message });
+  }
+
+  try {
     const backupCutoff = Date.now() - (backupRetentionDays * 24 * 60 * 60 * 1000);
     const backups = exports.get_backup_names();
     const expired = backups.filter((backup, index) => {
@@ -812,8 +863,10 @@ exports.runjob = (_id, auditContext = {}, callback = () => {}, dispatchOptions =
     callback = auditContext;
     auditContext = {};
   }
-  db.find({ _id }).exec((err, docs) => {
-    if (err || !docs.length) return callback(err || new Error('Job not found'));
+  withCurrentState(() => db.find({ _id }).exec((err, docs) => {
+    if (err || !docs.length) {
+      return callback(err || Object.assign(new Error('Job not found'), { code: 'JOB_NOT_FOUND' }));
+    }
     const res = docs[0];
     const operationId = dispatchOptions.operationId || crypto.randomUUID();
     const trigger = dispatchOptions.trigger || auditContext.trigger || 'scheduled';
@@ -865,33 +918,40 @@ exports.runjob = (_id, auditContext = {}, callback = () => {}, dispatchOptions =
     const controller = executeJob(res, plan, operationId, (error, result) => {
       const failed = Boolean(error);
       const output = result.dispatchStatus ? null : recordOutput(res, result, operationId);
+      const finishRun = () => {
+        try {
+          activeRunStore.finish(operationId);
+        } catch (trackingError) {
+          audit({
+            operationId, type: 'execution_state', jobId: _id, status: 'failed',
+            error: trackingError.message, ...auditContext,
+          });
+        }
+        audit({ operationId, type: result.dispatchStatus ? 'execution_dispatch' : 'runjob', jobId: _id, status: error ? 'failed' : 'completed', dispatchStatus: result.dispatchStatus, exitCode: result.exitCode, signal: result.signal, durationMs: result.durationMs, terminationReason: result.terminationReason, outputExceeded: result.outputExceeded, identity: result.identity, resourceLimits: result.resourceLimits, error: error?.message, ...auditContext, runtime: plan.runtime });
+        callback(error, {
+          operationId, exitCode: result.exitCode, signal: result.signal, durationMs: result.durationMs, terminationReason: result.terminationReason,
+          ...(result.dispatchStatus && { dispatchStatus: result.dispatchStatus }),
+        });
+      };
+      if (result.dispatchStatus) return finishRun();
       // The execution is recorded before the notification decision, because the number of
       // consecutive failures is what that decision depends on.
-      if (!result.dispatchStatus) {
-        recordExecution({
-          job: res, operationId, trigger, startedAt,
-          status: resolveTerminalState(error, result), result, runtime: plan.runtime,
-          dependencyOrigin: trigger === 'dependency' ? 'dependency' : null,
-          dependencySourceJobId: dispatchOptions.sourceJobId || auditContext.sourceJobId || null,
-        });
+      recordExecution({
+        job: res, operationId, trigger, startedAt,
+        status: resolveTerminalState(error, result), result, runtime: plan.runtime,
+        dependencyOrigin: trigger === 'dependency' ? 'dependency' : null,
+        dependencySourceJobId: dispatchOptions.sourceJobId || auditContext.sourceJobId || null,
+      });
+      return withCurrentState(() => {
         reevaluateDependents(res._id);
         if (output) deliverMail(res, operationId, result, failed);
         else if (shouldSendMail(res.mailing, failed)) audit({ operationId, type: 'mail', jobId: res._id, status: 'skipped', reason: 'output_unavailable' });
         applyRetention();
-      }
-      try {
-        activeRunStore.finish(operationId);
-      } catch (trackingError) {
-        audit({
-          operationId, type: 'execution_state', jobId: _id, status: 'failed',
-          error: trackingError.message, ...auditContext,
-        });
-      }
-      audit({ operationId, type: result.dispatchStatus ? 'execution_dispatch' : 'runjob', jobId: _id, status: error ? 'failed' : 'completed', dispatchStatus: result.dispatchStatus, exitCode: result.exitCode, signal: result.signal, durationMs: result.durationMs, terminationReason: result.terminationReason, outputExceeded: result.outputExceeded, identity: result.identity, resourceLimits: result.resourceLimits, error: error?.message, ...auditContext, runtime: plan.runtime });
-      callback(error, { operationId, exitCode: result.exitCode, signal: result.signal, durationMs: result.durationMs, terminationReason: result.terminationReason });
+        finishRun();
+      });
     });
     if (dispatchOptions.onController) dispatchOptions.onController(controller);
-  });
+  }));
 };
 
 function runParameterError(message, statusCode, code) {
@@ -1202,12 +1262,14 @@ exports.listLatestExecutionAttemptsAfter = (jobIds, since) => db.listLatestExecu
 exports.listLatestScheduledExecutionsAfter = (jobIds, since) => db.listLatestScheduledExecutionsAfter(jobIds, since);
 exports.getNextScheduledRun = nextScheduledRun;
 exports.getScheduledDayState = scheduledDayState;
+exports.getSchedulerTrigger = (jobId) => schedulerTriggers.read(jobId);
+exports.lastSchedulerTriggerAt = () => schedulerTriggers.lastTriggeredAt();
 exports.getDependencyState = getDependencyState;
 
 // options.parameters: values submitted for the task's run parameters.
 // options.authorizeParameters(resolved): throws to refuse the run, e.g. for role or confirmation checks.
 exports.startManualRun = (_id, auditContext = {}, callback = () => {}, options = {}) => {
-  return db.find({ _id }).exec((err, docs) => {
+  return withCurrentState(() => db.find({ _id }).exec((err, docs) => {
     if (err || !docs.length) return callback(err || new Error('Job not found'));
     const job = docs[0];
     const operationId = crypto.randomUUID();
@@ -1334,18 +1396,20 @@ exports.startManualRun = (_id, auditContext = {}, callback = () => {}, options =
         dependencyOrigin: force ? 'forced' : null,
         forcedNote: force ? forcedNote : null,
       });
-      reevaluateDependents(job._id);
-      if (output) deliverMail(job, operationId, result, failed);
-      else if (shouldSendMail(job.mailing, failed)) audit({ operationId, type: 'mail', jobId: job._id, status: 'skipped', reason: 'output_unavailable' });
-      applyRetention();
-      const resultSummary = { exitCode: result.exitCode, signal: result.signal, durationMs: result.durationMs, terminationReason: result.terminationReason, outputExceeded: result.outputExceeded, identity: result.identity, resourceLimits: result.resourceLimits };
-      db.completeManualRun(operationId, status, Date.now(), resultSummary);
-      manualRunControllers.delete(operationId);
-      audit({ operationId, type: 'manual_run', jobId: _id, status, error: error?.message, ...resultSummary, ...auditContext, ...parameterAudit, runtime: plan.runtime });
-      pruneManualRuns();
+      return withCurrentState(() => {
+        reevaluateDependents(job._id);
+        if (output) deliverMail(job, operationId, result, failed);
+        else if (shouldSendMail(job.mailing, failed)) audit({ operationId, type: 'mail', jobId: job._id, status: 'skipped', reason: 'output_unavailable' });
+        applyRetention();
+        const resultSummary = { exitCode: result.exitCode, signal: result.signal, durationMs: result.durationMs, terminationReason: result.terminationReason, outputExceeded: result.outputExceeded, identity: result.identity, resourceLimits: result.resourceLimits };
+        db.completeManualRun(operationId, status, Date.now(), resultSummary);
+        manualRunControllers.delete(operationId);
+        audit({ operationId, type: 'manual_run', jobId: _id, status, error: error?.message, ...resultSummary, ...auditContext, ...parameterAudit, runtime: plan.runtime });
+        pruneManualRuns();
+      });
     });
     manualRunControllers.set(operationId, controller);
-  });
+  }));
 };
 
 exports.cancelManualRun = (operationId, auditContext = {}) => {

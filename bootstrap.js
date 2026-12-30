@@ -5,6 +5,7 @@ const crontab = require('./crontab');
 const { validateProductionPrivileges } = require('./config/privileges');
 const { validateFilePermissions } = require('./config/file-permissions');
 const { startWatchdog } = require('./lib/alerting');
+const { writeRunnerEnvironment } = require('./config/runner-environment');
 function activeDatabaseEngine() {
   const { resolvedActiveDatabaseConfig } = require('./config/database');
   return resolvedActiveDatabaseConfig(crontab.db_folder).engine;
@@ -24,6 +25,12 @@ validateFilePermissions({
 let nativeDispatcher = null;
 
 function startApplication() {
+  try {
+    writeRunnerEnvironment(crontab.db_folder);
+  } catch (error) {
+    crontab.audit({ type: 'runner_environment', status: 'failed', error: error.message });
+    console.error(`Scheduled runs will not receive the service settings: ${error.message}`);
+  }
   crontab.recoverManualRuns();
   const application = createApp();
   const server = startServer(application);

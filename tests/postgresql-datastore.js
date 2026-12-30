@@ -317,6 +317,46 @@ describe('PostgreSQL datastore interface', () => {
     expect(statements.join('\n')).toContain('DELETE');
   });
 
+  it('reports a lost write only to those who ask for every failure', async () => {
+    const store = fakeStore();
+    store.pool = { async query(sql) { if (sql.includes('INSERT INTO "crontab_ui"."executions"')) throw new Error('lost'); return { rows: [] }; } };
+    const record = (operationId) => store.createExecution({
+      operationId, jobId: 'job-pg', trigger: 'scheduled', status: 'completed', startedAt: 1, completedAt: 2,
+    });
+    record('first');
+    await expect(store.flushWrites()).rejects.toThrow('lost');
+    record('second');
+    store.clearAlert('job-pg');
+    await expect(store.flushWrites()).resolves.toBeUndefined();
+    await expect(store.flushWrites({ all: true })).rejects.toThrow('lost');
+    await expect(store.flushWrites({ all: true })).resolves.toBeUndefined();
+    // What could not be stored stays visible after the history is read again.
+    await store.refreshRuntimeState();
+    expect(store.listExecutions('job-pg', 10).map((item) => item.operationId).sort()).toEqual(['first', 'second']);
+  });
+
+  it('keeps a task changed while the state was being read', async () => {
+    const store = fakeStore();
+    let answer;
+    const waiting = new Promise((resolve) => { answer = resolve; });
+    store.pool = {
+      async query(sql) {
+        if (sql.startsWith('SELECT id, document')) {
+          await waiting;
+          return { rows: [{ id: 'job-pg', document: { name: 'Old' }, created_at: '1' }] };
+        }
+        return { rows: sql.includes('COUNT(*)') ? [{ total: '0', last_id: null }] : [] };
+      },
+    };
+    store.jobs = [{ _id: 'job-pg', name: 'Old', created: 1 }];
+    const refresh = store.refreshRuntimeState();
+    await new Promise((resolve) => setImmediate(resolve));
+    store.update({ _id: 'job-pg' }, { $set: { name: 'New' } });
+    answer();
+    await refresh;
+    expect(store.getAllData()[0].name).toBe('New');
+  });
+
   it('protects the last active administrator and revokes changed sessions', () => {
     const store = fakeStore();
     store.createUser({
