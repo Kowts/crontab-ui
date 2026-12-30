@@ -19,6 +19,7 @@
           </div>
           <div class="d-flex align-items-center justify-content-between mt-3"><h3 class="h6 mb-0"><%= t('arguments') %></h3><button type="button" class="btn btn-sm btn-outline-secondary" id="job-add-argument"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><%= t('addArgument') %></button></div>
           <div id="job-arguments" class="vstack gap-2 mt-2"></div>
+          <p class="form-text text-warning-emphasis mb-0" id="job-outer-space-warning" role="status" aria-live="polite"></p>
           <section class="run-parameters-editor mt-3" aria-labelledby="run-parameters-heading">
             <div class="d-flex align-items-center justify-content-between"><h3 class="h6 mb-0" id="run-parameters-heading"><%= t('runParameters') %></h3><button type="button" class="btn btn-sm btn-outline-secondary" id="job-add-run-parameter"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><%= t('addRunParameter') %></button></div>
             <p class="form-text mb-0" id="run-parameters-help"><%= t('runParametersHelp') %></p>

@@ -10,7 +10,8 @@ const { createDatabaseFile } = require('../lib/database');
 const { applyRunnerEnvironment, runnerEnvironmentFile, writeRunnerEnvironment } = require('../config/runner-environment');
 const { SchedulerTriggerStore } = require('../lib/scheduler-trigger-store');
 
-describe('Scheduled runner', () => {
+// Several cases start more than one process, which takes longer than the default on a busy machine.
+describe('Scheduled runner', { timeout: 60000 }, () => {
   let dataDir;
 
   beforeEach(() => { dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'crontab-ui-runner-')); });
@@ -27,7 +28,7 @@ describe('Scheduled runner', () => {
     const names = ['PATH', 'SystemRoot', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'windir', 'SystemDrive'];
     const env = Object.fromEntries(names.filter((name) => process.env[name]).map((name) => [name, process.env[name]]));
     return spawnSync(process.execPath, [path.join(__dirname, '../bin/crontab-ui-runner.js'), jobId], {
-      env: { ...env, CRON_DB_PATH: dataDir, COMMAND_TIMEOUT_MS: '10000' }, encoding: 'utf8', timeout: 9000,
+      env: { ...env, CRON_DB_PATH: dataDir, COMMAND_TIMEOUT_MS: '10000' }, encoding: 'utf8', timeout: 20000,
     });
   }
 

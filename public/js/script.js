@@ -1131,6 +1131,15 @@ function scriptPathHasArguments(value) {
   return typeof value === 'string' && /\.[A-Za-z0-9]+\s+\S|\s[-/]/.test(value);
 }
 
+// A space before or after a value is hard to see and is passed on as part of it: " /var/backups"
+// is a relative path. It may be intended, so it is pointed out and not removed.
+function fieldsWithOuterSpace(script, workingDirectory, args) {
+  var fields = [[tr('scriptPath'), script], [tr('workingDirectory'), workingDirectory]]
+    .concat(args.map(function(argument, index) { return [tr('argumentNumber', { number: index + 1 }), argument]; }));
+  return fields.filter(function(field) { return field[1] && field[1] !== field[1].trim(); })
+    .map(function(field) { return field[0]; });
+}
+
 function updateStructuredPreview() {
   var output = document.getElementById('job-structured-preview');
   if (!output) return;
@@ -1140,6 +1149,11 @@ function updateStructuredPreview() {
   var args = readStructuredArguments();
   var scriptWarning = document.getElementById('job-script-path-warning');
   if (scriptWarning) scriptWarning.textContent = scriptPathHasArguments(script) ? tr('scriptPathArgumentsWarning') : '';
+  var spaceWarning = document.getElementById('job-outer-space-warning');
+  if (spaceWarning) {
+    var spacedFields = fieldsWithOuterSpace(script, $('#job-working-directory').val(), args);
+    spaceWarning.textContent = spacedFields.length ? tr('outerSpaceWarning', { fields: spacedFields.join(', ') }) : '';
+  }
   output.textContent = JSON.stringify(environment ? [environment.executable_path, script].concat(args) : [script].concat(args), null, 2);
   if (runParametersClient()) runParametersClient().setEditorTarget(environment ? environment.target_id : null);
   var warning = document.getElementById('job-environment-warning');

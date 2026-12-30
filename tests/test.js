@@ -442,6 +442,17 @@ describe('Native trusted group paths', () => {
     expect(failure({})).toMatchObject({ message: 'The service account cannot access the script path', code: 'SCRIPT_PATH_NOT_ACCESSIBLE' });
   });
 
+  it('names the fields that start or end with a space', () => {
+    const browser = { $: () => {}, document: { addEventListener() {}, getElementById: () => null } };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/script.js'), 'utf8'), browser);
+    browser.i18n = require('../config/i18n').dictionaries.en;
+    const named = (...values) => [...browser.fieldsWithOuterSpace(...values)];
+    expect(named('/opt/app/main.py', '/opt/app', ['/var/backups', '--days', 'two words', ''])).toEqual([]);
+    expect(named('/opt/app/main.py ', '', [' /var/backups', '--days', '14\t']))
+      .toEqual(['Script path', 'Argument 1', 'Argument 3']);
+    expect(named('/opt/app/main.py', '/opt/app ', [' '])).toEqual([browser.i18n.workingDirectory, 'Argument 1']);
+  });
+
   it('recognises arguments after the script by the same rule in the form and on the server', () => {
     const browser = { $: () => {}, document: { addEventListener() {}, getElementById: () => null } };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/script.js'), 'utf8'), browser);
