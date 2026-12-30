@@ -32,6 +32,10 @@
 - Started manual or dependency-triggered executions now clear the task from
   "Scheduled without a run today"; blocked attempts remain visible.
 
+### Fixed
+
+- Fixed a race in the Docker scheduler integration test that could report `running` before the 5-second timeout elapsed. Scheduler behaviour is unchanged ([#1](https://github.com/Kowts/crontab-ui/pull/1)).
+
 ### Upgrade notes
 
 This adds migrations `0005_process_dependencies` and `0006_execution_process_code`.
