@@ -28,6 +28,7 @@ const routes = {
   executions: '/executions',
   cleanup_logs: '/cleanup-logs',
   audit: '/audit',
+  audit_operation: '/audit/operation',
   stdout: '/stdout',
   preview_crontab: '/preview_crontab',
   installed_crontab: '/installed_crontab',

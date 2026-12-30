@@ -1697,6 +1697,28 @@ app.get(routes.audit, requireRole('admin'), (req, res) => {
   return res.json({ records: crontab.searchAudit(filters, limit) });
 });
 
+app.get(routes.audit_operation, requireRole('admin'), (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const { operationId } = req.query;
+  const valid = typeof operationId === 'string' && operationId.length === 36
+    && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(operationId);
+  const limit = 100;
+  const records = valid ? crontab.searchAudit({ operationId }, limit + 1) : [];
+  return res.status(valid ? 200 : 400).render('audit-operation', {
+    routes: serializeForHtml(routes),
+    backups: crontab.get_backup_names(),
+    currentRole: 'admin',
+    authProvider: app.locals.authProvider,
+    currentPage: 'audit',
+    authEnabled: app.locals.authEnabled,
+    csrfToken: req.csrfToken || '',
+    messages: serializeForHtml(dictionaries[res.locals.locale]),
+    operationId: valid ? operationId : null,
+    hasMore: records.length > limit,
+    records: records.slice(0, limit),
+  });
+});
+
 // error handler
 app.use(errorHandler);
   return app;

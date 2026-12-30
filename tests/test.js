@@ -2421,7 +2421,12 @@ describe('Crontab UI', () => {
           },
         };
       };
-      const elements = {};
+      const auditLink = {
+        hidden: true,
+        setAttribute(name, value) { this[name] = value; },
+        removeAttribute(name) { delete this[name]; },
+      };
+      const elements = { 'info-audit-link': auditLink };
       const document = {
         hidden: false,
         addEventListener(name, callback) { listeners[name] = callback; },
@@ -2439,7 +2444,7 @@ describe('Crontab UI', () => {
       };
       vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/script.js'), 'utf8'), context);
       context.i18n = require('../config/i18n').dictionaries.en;
-      context.routes = { run_status: '/runjob/status' };
+      context.routes = { run_status: '/runjob/status', audit_operation: '/cron/audit/operation' };
       context.trackManualRun('test-job', 'polling-test-operation');
       timers.shift()();
       timers.shift()();
@@ -2454,6 +2459,11 @@ describe('Crontab UI', () => {
       expect(requests).toBe(5);
       expect(elements['info-title'].textContent).toBe(context.i18n.runComplete);
       expect(elements['info-body'].textContent).toBe('Task “Import <ETL> & Reports” finished. Audit operation ID: polling-test-operation');
+      expect(auditLink.hidden).toBe(false);
+      expect(auditLink.href).toBe('/cron/audit/operation?operationId=polling-test-operation');
+      context.errorMessageBox('Unrelated failure', 'unrelated-operation');
+      expect(auditLink.hidden).toBe(true);
+      expect(auditLink.href).toBeUndefined();
       const now = Date.parse('Sun, 20 Dec 2026 01:27:48 GMT');
       expect(context.retryAfterDelayMs('Sun, 20 Dec 2026 01:28:08 GMT', now)).toBe(20000);
       expect(context.retryAfterDelayMs('not a date', now)).toBe(30000);
@@ -2519,6 +2529,7 @@ describe('Crontab UI', () => {
       const context = {
         $: jquery, sessionStorage: { setItem() {}, removeItem() {} },
         document: { addEventListener() {}, querySelector: () => null, getElementById(id) {
+          if (id === 'info-audit-link') return null;
           elements[id] ||= {};
           return elements[id];
         } },
@@ -5904,6 +5915,82 @@ describe('Audit redaction and search', () => {
     const res = await request(app).get('/audit').query({ jobId: marker });
     expect(res.status).toBe(200);
     expect(res.body.records).toEqual([expect.objectContaining({ jobId: marker })]);
+  });
+
+  it('shows only the selected operation, with localized events and no raw metadata', async () => {
+    const operationId = crypto.randomUUID();
+    const timestamp = '2026-12-30T01:30:01.000Z';
+    crontab.audit({ operationId, timestamp, type: 'manual_run', status: 'started', actor: '<Test Actor>' });
+    crontab.audit({ operationId: crypto.randomUUID(), type: 'manual_run', status: 'failed', actor: 'Other operation' });
+    crontab.audit({ operationId, type: 'mail', status: 'skipped' });
+    crontab.audit({ operationId, type: 'manual_run', status: 'completed', error: 'Do not render details' });
+
+    const res = await request(app).get('/audit/operation').query({ operationId, status: 'failed' })
+      .set('Cookie', 'crontab_ui_locale=pt').expect('Cache-Control', 'no-store').expect(200);
+    expect(res.text).toContain(operationId);
+    expect(res.text).toContain(`datetime="${timestamp}"`);
+    expect(res.text).toContain('UTC');
+    expect(res.text).toContain('&lt;Test Actor&gt;');
+    expect(res.text).not.toContain('<Test Actor>');
+    expect(res.text).not.toContain('Other operation');
+    expect(res.text).not.toContain('Do not render details');
+    const results = [...res.text.matchAll(/<td\b[^>]*>(Concluída|Ignorada|Iniciada)<\/td>/g)].map((match) => match[1]);
+    expect(results).toEqual(['Concluída', 'Ignorada', 'Iniciada']);
+  });
+
+  it('rejects missing, malformed and repeated IDs instead of searching without a filter', async () => {
+    const operationId = crypto.randomUUID();
+    crontab.audit({ operationId, type: 'manual_run', status: 'started', actor: 'Unfiltered actor' });
+    for (const query of ['', '?operationId=invalid', `?operationId=${operationId}&operationId=${operationId}`]) {
+      const res = await request(app).get(`/audit/operation${query}`).expect('Cache-Control', 'no-store').expect(400);
+      expect(res.text).toContain('This audit link is invalid');
+      expect(res.text).not.toContain('Unfiltered actor');
+    }
+
+    const empty = await request(app).get('/audit/operation').query({ operationId: crypto.randomUUID() }).expect(200);
+    expect(empty.text).toContain('No audit events are retained for this operation');
+  });
+
+  it('limits the audit view to the 100 most recent events and reports truncation', async () => {
+    const operationId = crypto.randomUUID();
+    for (let index = 0; index <= 100; index += 1) {
+      crontab.audit({ operationId, type: 'manual_run', status: 'started', actor: `audit-user-${index}-end` });
+    }
+
+    const res = await request(app).get('/audit/operation').query({ operationId, limit: 500 }).expect(200);
+    expect(res.text.match(/audit-user-\d+-end/g)).toHaveLength(100);
+    expect(res.text).toContain('audit-user-100-end');
+    expect(res.text).not.toContain('audit-user-0-end');
+    expect(res.text).toContain('Showing the 100 most recent events for this operation.');
+  });
+
+  it('requires an administrator to see the manual audit link and open the audit view', async () => {
+    const originalUsers = process.env.BASIC_AUTH_USERS_JSON;
+    const originalRoles = process.env.AUTHZ_ROLE_MAP_JSON;
+    process.env.BASIC_AUTH_USERS_JSON = JSON.stringify({ admin: 'admin-secret', runner: 'runner-secret' });
+    process.env.AUTHZ_ROLE_MAP_JSON = JSON.stringify({ admin: 'admin', runner: 'executor' });
+    try {
+      const protectedApp = createApp();
+      const operationId = crypto.randomUUID();
+      const auditUrl = `/audit/operation?operationId=${operationId}`;
+
+      const admin = request.agent(protectedApp);
+      await admin.post('/login').send({ username: 'admin', password: 'admin-secret' }).expect(302);
+      const adminTasks = await admin.get('/tasks').expect(200);
+      expect(adminTasks.text).toContain('id="info-audit-link" hidden');
+      await admin.get(auditUrl).expect(200);
+
+      const runner = request.agent(protectedApp);
+      await runner.post('/login').send({ username: 'runner', password: 'runner-secret' }).expect(302);
+      const runnerTasks = await runner.get('/tasks').expect(200);
+      expect(runnerTasks.text).not.toContain('id="info-audit-link"');
+      await runner.get(auditUrl).expect(403);
+    } finally {
+      if (originalUsers === undefined) delete process.env.BASIC_AUTH_USERS_JSON;
+      else process.env.BASIC_AUTH_USERS_JSON = originalUsers;
+      if (originalRoles === undefined) delete process.env.AUTHZ_ROLE_MAP_JSON;
+      else process.env.AUTHZ_ROLE_MAP_JSON = originalRoles;
+    }
   });
 });
 

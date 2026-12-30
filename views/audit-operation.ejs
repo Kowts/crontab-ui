@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="<%= locale === 'pt' ? 'pt-PT' : 'en' %>">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= t('auditTitle') %> &mdash; Crontab UI</title>
+<% const urls = JSON.parse(routes); %>
+<link rel="icon" href="<%= urls.root %>images/crontab-ui.svg" type="image/svg+xml">
+<script src="<%= urls.root %>js/theme.js"></script>
+<link href="<%= urls.root %>css/bootstrap.min.css" rel="stylesheet">
+<link href="<%= urls.root %>css/bootstrap-icons.min.css" rel="stylesheet">
+<link href="<%= urls.root %>css/app.css" rel="stylesheet">
+<script src="<%= urls.root %>js/jquery.min.js"></script>
+<script src="<%= urls.root %>js/bootstrap.bundle.min.js"></script>
+<script src="<%= urls.root %>js/script.js"></script>
+<script id="routes-state" type="application/json"><%- routes %></script>
+<script id="i18n-state" type="application/json"><%- messages %></script>
+</head>
+<body class="app-body">
+<%- include('navbar.ejs') -%>
+<%
+  const timestampFormat = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-PT' : 'en-GB', {
+    dateStyle: 'short', timeStyle: 'medium', timeZone: 'UTC', hourCycle: 'h23',
+  });
+  function auditLabel(prefix, value) {
+    if (typeof value !== 'string' || !value) return '—';
+    const key = prefix + value;
+    const label = t(key);
+    return label === key ? value.replaceAll('_', ' ') : label;
+  }
+%>
+<main class="app-shell">
+  <div class="breadcrumb-lite"><%= t('administration') %> <span>/</span> <%= t('auditTitle') %></div>
+  <header class="page-heading flex-wrap gap-3">
+    <div>
+      <h1><%= t('auditTitle') %></h1>
+      <% if (operationId) { %>
+      <p><%= t('auditOperationLabel') %>: <code class="text-break"><%= operationId %></code></p>
+      <% } %>
+    </div>
+    <a class="btn btn-outline-secondary" href="<%= urls.tasks_ui %>"><i class="bi bi-arrow-left me-2" aria-hidden="true"></i><%= t('tasks') %></a>
+  </header>
+  <% if (!operationId) { %>
+  <p class="alert alert-warning"><%= t('auditInvalidOperation') %></p>
+  <% } else { %>
+  <section class="app-card" aria-labelledby="audit-events-heading">
+    <div class="card-heading">
+      <div>
+        <h2 id="audit-events-heading"><i class="bi bi-journal-text me-2" aria-hidden="true"></i><%= t('auditEvents') %></h2>
+        <% if (records.length) { %><p class="small text-muted mb-0 mt-1"><%= t('auditNewest') %></p><% } %>
+      </div>
+    </div>
+    <% if (records.length) { %>
+    <div class="table-responsive" role="region" aria-labelledby="audit-events-heading" tabindex="0">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr><th scope="col"><%= t('when') %></th><th scope="col"><%= t('username') %></th><th scope="col"><%= t('auditEvent') %></th><th scope="col"><%= t('result') %></th></tr>
+        </thead>
+        <tbody>
+          <% records.forEach((record) => { const time = Date.parse(record.timestamp); %>
+          <tr>
+            <td class="font-monospace small">
+              <% if (Number.isFinite(time)) { %>
+              <time datetime="<%= record.timestamp %>"><%= timestampFormat.format(time) %></time>
+              <% } else { %>&mdash;<% } %>
+            </td>
+            <td class="text-break"><%= record.actor || '—' %></td>
+            <td class="text-break fw-semibold"><%= auditLabel('auditEvent_', record.type) %></td>
+            <td class="text-break"><%= auditLabel('auditResult_', record.status) %></td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <% if (hasMore) { %><p class="card-body-app small mb-0"><%= t('auditLimit', { count: records.length }) %></p><% } %>
+    <% } else { %>
+    <p class="card-body-app mb-0"><%= t('auditEmpty') %></p>
+    <% } %>
+  </section>
+  <% } %>
+</main>
+</body>
+</html>

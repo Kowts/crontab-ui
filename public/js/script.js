@@ -50,6 +50,8 @@ function initPage() {
   }
 
   $.ajaxSetup({ headers: { 'X-CSRF-Token': csrfToken() } });
+  if (!jobs) return;
+
   var dashboardRefresh = document.getElementById('dashboard-refresh');
   if (dashboardRefresh) dashboardRefresh.addEventListener('click', function() { window.location.reload(); });
   var pendingPanel = document.getElementById('dashboard-pending');
@@ -373,9 +375,18 @@ function getModal(id) {
   return bootstrap.Modal.getOrCreateInstance(document.getElementById(id));
 }
 
-function infoMessageBox(message, title) {
+function infoMessageBox(message, title, auditOperationId) {
   document.getElementById('info-body').textContent = message;
   document.getElementById('info-title').textContent = title;
+  var auditLink = document.getElementById('info-audit-link');
+  if (auditLink) {
+    auditLink.hidden = !auditOperationId;
+    if (auditOperationId) {
+      auditLink.setAttribute('href', routes.audit_operation + '?operationId=' + encodeURIComponent(auditOperationId));
+    } else {
+      auditLink.removeAttribute('href');
+    }
+  }
   getModal('info-popup').show();
 }
 
@@ -826,7 +837,7 @@ function trackManualRun(jobId, operationId, startedAt) {
         taskName: run.jobName || jobId,
         auditOperationId: tr('auditOperationId', { operationId: operationId }),
       });
-      infoMessageBox(message, run.status === 'completed' || run.status === 'cancelled' ? tr('runComplete') : tr('error'));
+      infoMessageBox(message, run.status === 'completed' || run.status === 'cancelled' ? tr('runComplete') : tr('error'), operationId);
     }).fail(function(response) {
       if (response && response.status === 429) {
         scheduleNextPoll(retryAfterDelayMs(response.getResponseHeader && response.getResponseHeader('Retry-After')));
