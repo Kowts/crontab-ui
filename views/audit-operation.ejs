@@ -28,6 +28,17 @@
     const label = t(key);
     return label === key ? value.replaceAll('_', ' ') : label;
   }
+  function eventLabel(record) {
+    return record.type === 'http_operation' && typeof record.operation === 'string'
+      ? auditLabel('auditOperation_', record.operation) : auditLabel('auditEvent_', record.type);
+  }
+  function resultLabel(record) {
+    return auditLabel('auditResult_', record.type === 'http_operation' ? record.outcome : record.status);
+  }
+  function resultDetail(record) {
+    const detail = record.errorCode || record.reason;
+    return typeof detail === 'string' && detail.length <= 100 ? detail : null;
+  }
 %>
 <main class="app-shell">
   <div class="breadcrumb-lite"><%= t('administration') %> <span>/</span> <%= t('auditTitle') %></div>
@@ -65,8 +76,8 @@
               <% } else { %>&mdash;<% } %>
             </td>
             <td class="text-break"><%= record.actor || '—' %></td>
-            <td class="text-break fw-semibold"><%= auditLabel('auditEvent_', record.type) %></td>
-            <td class="text-break"><%= auditLabel('auditResult_', record.status) %></td>
+            <td class="text-break fw-semibold"><%= eventLabel(record) %></td>
+            <td class="text-break"><%= resultLabel(record) %><% if (resultDetail(record)) { %><code class="d-block small mt-1"><%= resultDetail(record) %></code><% } %></td>
           </tr>
           <% }); %>
         </tbody>

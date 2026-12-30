@@ -380,8 +380,10 @@ function infoMessageBox(message, title, auditOperationId) {
   document.getElementById('info-title').textContent = title;
   var auditLink = document.getElementById('info-audit-link');
   if (auditLink) {
-    auditLink.hidden = !auditOperationId;
-    if (auditOperationId) {
+    var auditable = typeof auditOperationId === 'string'
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(auditOperationId);
+    auditLink.hidden = !auditable;
+    if (auditable) {
       auditLink.setAttribute('href', routes.audit_operation + '?operationId=' + encodeURIComponent(auditOperationId));
     } else {
       auditLink.removeAttribute('href');
@@ -393,7 +395,7 @@ function infoMessageBox(message, title, auditOperationId) {
 function errorMessageBox(message, operationId) {
   var details = tr('operationFailed', { message: message || tr('error') });
   if (operationId) details += ' ' + tr('auditOperationId', { operationId: operationId });
-  infoMessageBox(details, tr('error'));
+  infoMessageBox(details, tr('error'), operationId);
 }
 
 function handleOperationFailure(response) {

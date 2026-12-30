@@ -353,7 +353,7 @@ Do not run the service as `root` to bypass permissions and do not use `--reset` 
 
 `operations.jsonl` contains structured events with actor, role, outcome, duration, and correlation IDs. Commands are recorded as SHA-256 hashes, and values under sensitive keys (password, token, secret, API key, authorization, cookie) and credentials inside URLs are masked before writing. Administrators can search the log, including rotated files, with `GET /audit?jobId=&type=&status=&trigger=&operationId=&from=&to=&limit=` (newest first, up to 500 records). Export the log to centrally retained storage with restricted access and regularly test restores in a non-production instance.
 
-Administrators can also select **View audit** in the manual run notification to see the retained events for that operation.
+Administrators can also select **View audit** in the manual run notification, or in an error notification with an audit operation ID, to see the retained events for that operation, including the error code of a rejected run.
 
 Arbitrary hooks are not supported. For post-processing, use an explicit, reviewed, and auditable task.
 

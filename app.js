@@ -1703,7 +1703,7 @@ app.get(routes.audit_operation, requireRole('admin'), (req, res) => {
   const valid = typeof operationId === 'string' && operationId.length === 36
     && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(operationId);
   const limit = 100;
-  const records = valid ? crontab.searchAudit({ operationId }, limit + 1) : [];
+  const records = valid ? crontab.searchAudit({ correlationId: operationId }, limit + 1) : [];
   return res.status(valid ? 200 : 400).render('audit-operation', {
     routes: serializeForHtml(routes),
     backups: crontab.get_backup_names(),

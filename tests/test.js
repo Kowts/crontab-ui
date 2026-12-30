@@ -2445,7 +2445,7 @@ describe('Crontab UI', () => {
       vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/script.js'), 'utf8'), context);
       context.i18n = require('../config/i18n').dictionaries.en;
       context.routes = { run_status: '/runjob/status', audit_operation: '/cron/audit/operation' };
-      context.trackManualRun('test-job', 'polling-test-operation');
+      context.trackManualRun('test-job', '7d0c3a1e-5b2f-4c8d-9e6a-112233445566');
       timers.shift()();
       timers.shift()();
       document.hidden = true;
@@ -2458,12 +2458,17 @@ describe('Crontab UI', () => {
       expect(delays).toEqual([1500, 2250, 7000, 3375]);
       expect(requests).toBe(5);
       expect(elements['info-title'].textContent).toBe(context.i18n.runComplete);
-      expect(elements['info-body'].textContent).toBe('Task “Import <ETL> & Reports” finished. Audit operation ID: polling-test-operation');
+      expect(elements['info-body'].textContent).toBe('Task “Import <ETL> & Reports” finished. Audit operation ID: 7d0c3a1e-5b2f-4c8d-9e6a-112233445566');
       expect(auditLink.hidden).toBe(false);
-      expect(auditLink.href).toBe('/cron/audit/operation?operationId=polling-test-operation');
+      expect(auditLink.href).toBe('/cron/audit/operation?operationId=7d0c3a1e-5b2f-4c8d-9e6a-112233445566');
       context.errorMessageBox('Unrelated failure', 'unrelated-operation');
       expect(auditLink.hidden).toBe(true);
       expect(auditLink.href).toBeUndefined();
+      context.errorMessageBox('Run failed', 'bb547d75-1d2e-4f3a-9b8c-0123456789ab');
+      expect(auditLink.hidden).toBe(false);
+      expect(auditLink.href).toBe('/cron/audit/operation?operationId=bb547d75-1d2e-4f3a-9b8c-0123456789ab');
+      context.errorMessageBox('Invalid note', '');
+      expect(auditLink.hidden).toBe(true);
       const now = Date.parse('Sun, 20 Dec 2026 01:27:48 GMT');
       expect(context.retryAfterDelayMs('Sun, 20 Dec 2026 01:28:08 GMT', now)).toBe(20000);
       expect(context.retryAfterDelayMs('not a date', now)).toBe(30000);
@@ -5936,6 +5941,24 @@ describe('Audit redaction and search', () => {
     expect(res.text).not.toContain('Do not render details');
     const results = [...res.text.matchAll(/<td\b[^>]*>(Concluída|Ignorada|Iniciada)<\/td>/g)].map((match) => match[1]);
     expect(results).toEqual(['Concluída', 'Ignorada', 'Iniciada']);
+  });
+
+  it('links a failed request ID to the dispatch records it caused', async () => {
+    const requestId = crypto.randomUUID();
+    crontab.audit({ type: 'http_operation', operationId: requestId, requestId, operation: 'request_run_job', status: 422, outcome: 'failed' });
+    crontab.audit({ type: 'execution_dispatch', operationId: crypto.randomUUID(), requestId, status: 'rejected', errorCode: 'STRUCTURED_EXECUTION_REJECTED', error: 'Hidden path' });
+    crontab.audit({ type: 'execution_dispatch', operationId: crypto.randomUUID(), requestId: crypto.randomUUID(), status: 'unreachable', errorCode: 'UNRELATED_CODE' });
+
+    const res = await request(app).get('/audit/operation').query({ operationId: requestId })
+      .set('Cookie', 'crontab_ui_locale=pt').expect(200);
+    expect(res.text).toContain('Pedido de execução');
+    expect(res.text).toContain('Despacho da execução');
+    expect(res.text).toContain('Rejeitada');
+    expect(res.text).toContain('STRUCTURED_EXECUTION_REJECTED');
+    expect(res.text).not.toContain('Hidden path');
+    expect(res.text).not.toContain('UNRELATED_CODE');
+    expect(res.text).not.toContain('>422<');
+    expect(crontab.searchAudit({ operationId: requestId }, 10)).toHaveLength(1);
   });
 
   it('rejects missing, malformed and repeated IDs instead of searching without a filter', async () => {

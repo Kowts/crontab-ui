@@ -355,7 +355,7 @@ Não execute o serviço como `root` para contornar permissões e não use `--res
 
 O diário `operations.jsonl` contém eventos estruturados com actor, papel, resultado, duração e IDs de correlação. Comandos são registados por hash SHA-256; valores de chaves sensíveis (password, token, secret, API key, authorization, cookie) e credenciais em URLs são mascarados antes da escrita. Os administradores podem pesquisar o diário, incluindo ficheiros rodados, com `GET /audit?jobId=&type=&status=&trigger=&operationId=&from=&to=&limit=` (mais recentes primeiro, até 500 registos). Exporte o diário para retenção central com acesso restrito e teste restauros regularmente numa instância não produtiva.
 
-Os administradores também podem seleccionar **Ver auditoria** na notificação de execução manual para consultar os eventos disponíveis dessa operação.
+Os administradores também podem seleccionar **Ver auditoria** na notificação de execução manual, ou numa notificação de erro com ID de operação de auditoria, para consultar os eventos disponíveis dessa operação, incluindo o código de erro de uma execução rejeitada.
 
 Hooks arbitrários não são suportados. Para pós-processamento, use uma tarefa explícita, revista e auditável.
 
