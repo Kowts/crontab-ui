@@ -5681,7 +5681,7 @@ describe('Application bootstrap', () => {
     const events = [];
     const context = {
       require(name) {
-        if (name === './crontab') return { recoverManualRuns() { events.push('recovery'); } };
+        if (name === './crontab') return { recoverManualRuns() { events.push('recovery'); }, startMailDelivery() { events.push('mail'); } };
         if (name === './app') return { createApp: () => ({ locals: {} }), startServer() { events.push('server'); return {}; } };
         if (name === './config/privileges') return { validateProductionPrivileges() {} };
         if (name === './config/file-permissions') return { validateFilePermissions() {} };
@@ -5693,7 +5693,7 @@ describe('Application bootstrap', () => {
       process: { env: {}, once() {} },
     };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../bootstrap.js'), 'utf8'), context);
-    expect(events).toEqual(['recovery', 'server', 'watchdog']);
+    expect(events).toEqual(['recovery', 'server', 'watchdog', 'mail']);
   });
 
   it('rejects startup as root in production', () => {

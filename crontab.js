@@ -36,6 +36,7 @@ const { createLogThrottle } = require('./lib/log-throttle');
 const { normaliseProcessCode, assertProcessCodeUnique } = require('./config/process-code');
 const { ActiveRunStore } = require('./lib/active-run-store');
 const { SchedulerTriggerStore } = require('./lib/scheduler-trigger-store');
+const { MailQueue, startMailDelivery } = require('./lib/mail-queue');
 const {
   MAX_VALIDITY_MINUTES,
   normaliseDependencies,
@@ -62,6 +63,7 @@ const activeRunStore = new ActiveRunStore(
 );
 
 const schedulerTriggers = new SchedulerTriggerStore(dbFolder);
+const mailQueue = new MailQueue(dbFolder);
 
 const databaseConfig = resolvedActiveDatabaseConfig(dbFolder);
 const db = databaseConfig.engine === 'postgresql'
@@ -591,7 +593,6 @@ function deliverDependencyBlockMail(job, operationId, reason) {
     job.process_code || '',
   ]);
   watchMailerProcess(child, { operationId, jobId: job._id });
-  if (child.unref) child.unref();
   return true;
 }
 
@@ -743,12 +744,11 @@ function deliverMail(tab, operationId, result, failed) {
     tab.process_code || '',
   ]);
   watchMailerProcess(child, { operationId, jobId: tab._id });
-  if (child.unref) child.unref();
   return true;
 }
 
-function defaultMailerSpawn(args) {
-  const mailerEnvironment = { ...process.env };
+function defaultMailerSpawn(args, extraEnvironment = {}) {
+  const mailerEnvironment = { ...process.env, ...extraEnvironment };
   delete mailerEnvironment.CRONTAB_UI_AGENT_HMAC_SECRET;
   return spawn(process.execPath, [path.join(__dirname, 'bin', 'crontab-ui-mailer.js'), ...args], {
     detached: false,
@@ -756,6 +756,37 @@ function defaultMailerSpawn(args) {
     stdio: 'ignore',
   });
 }
+
+// Replaces the mailer in the scheduled runner, which does not have the SMTP credentials.
+function queueMail(args) {
+  const [jobId, operationId, outcome] = args;
+  try {
+    mailQueue.add(args, outcome === 'blocked' ? {} : {
+      stdout: path.join(logFolder, `${jobId}.stdout`),
+      stderr: path.join(logFolder, `${jobId}.stderr`),
+    });
+    audit({ operationId, type: 'mail', jobId, status: 'queued' });
+  } catch (error) {
+    audit({ operationId, type: 'mail', jobId, status: 'failed', reason: 'queue_failed', error: error.message });
+    console.error(`Unable to queue the notification for ${jobId}: ${error.message}`);
+  }
+  return null;
+}
+
+exports.queueMailForService = () => setMailerDispatcher(queueMail);
+exports.pendingMailCount = () => {
+  try { return mailQueue.list().length; } catch (_error) { return null; }
+};
+exports.startMailDelivery = (options = {}) => startMailDelivery({
+  queue: mailQueue,
+  audit,
+  send(args) {
+    const child = defaultMailerSpawn(args, { CRONTAB_UI_QUEUED_OUTPUT: mailQueue.directory });
+    watchMailerProcess(child, { operationId: args[1], jobId: args[0] });
+    return child;
+  },
+  ...options,
+});
 
 // Launching the mailer is a collaborator, not an internal detail: it is what turns a delivery
 // decision into a real attempt, and a substitute makes the decision itself verifiable without a
@@ -772,6 +803,8 @@ function setMailerDispatcher(override) {
 // An exit code is deliberately ignored, because a non-zero exit is what the mailer itself uses
 // to report a delivery failure it has already audited.
 function watchMailerProcess(child, { operationId, jobId }) {
+  if (!child) return;
+  if (child.unref) child.unref();
   child.once('error', (error) => audit({
     operationId, type: 'mail', jobId, status: 'failed', reason: 'spawn_failed', error: error.message,
   }));

@@ -35,9 +35,11 @@ function startApplication() {
   const application = createApp();
   const server = startServer(application);
   startWatchdog({ health: application.locals.health, audit: crontab.audit });
+  const stopMailDelivery = crontab.startMailDelivery();
 
   function shutdown(signal) {
     console.log(`Received ${signal}; stopping crontab-ui`);
+    stopMailDelivery();
     let serverClosed = false;
     let manualRunsStopped = false;
     let scheduledRunsStopped = !nativeDispatcher;

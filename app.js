@@ -158,6 +158,7 @@ app.get(`${baseUrl}/diagnostics`, (req, res) => {
       version: agentTarget?.agentVersion || null,
       lastSeenAt: agentTarget?.lastSeenAt || null,
     },
+    mail: { queued: crontab.pendingMailCount() },
     audit: auditHealth,
   });
 });

@@ -20,7 +20,10 @@ const configuredAttachmentLimit = Number(process.env.MAIL_MAX_ATTACHMENT_BYTES |
 const maxAttachmentBytes = Number.isSafeInteger(configuredAttachmentLimit)
   && configuredAttachmentLimit > 0 && configuredAttachmentLimit <= 10 * 1024 * 1024
   ? configuredAttachmentLimit : 512 * 1024;
-const outputFolder = crontab.output_folder;
+// A queued notification brings a copy of the output of its own run, named after the operation.
+const queuedOutput = process.env.CRONTAB_UI_QUEUED_OUTPUT;
+const outputFolder = queuedOutput || crontab.output_folder;
+const outputId = queuedOutput ? operationId : jobId;
 
 function formatDuration(milliseconds) {
   if (!Number.isSafeInteger(milliseconds) || milliseconds < 0) return 'unavailable';
@@ -73,6 +76,8 @@ function fail(error) {
   crontab.audit({ operationId, type: 'mail', jobId, processCode: argProcessCode || null, status: 'failed', error: error.message });
   console.error(`Mail delivery failed: ${error.message}`);
   process.exitCode = 1;
+  // An open PostgreSQL connection would keep this process alive for another 30 s.
+  crontab.close_db();
 }
 
 async function sendNotification() {
@@ -100,7 +105,7 @@ async function sendNotification() {
         greetingTimeout: 10_000,
         socketTimeout: 30_000,
       });
-      const output = collectOutputAttachments(outputFolder, jobId, maxAttachmentBytes);
+      const output = collectOutputAttachments(outputFolder, outputId, maxAttachmentBytes);
       const outputMessage = output.notices.length > 0
         ? `${output.notices.join(' ')}\n\nThe complete output is available in the execution logs in Crontab UI.`
         : 'The job output is attached.';
@@ -125,7 +130,8 @@ async function sendNotification() {
           degradedAttachments: output.notices.length > 0,
           attachmentNotices: output.notices,
         });
-        return console.log('Mail sent');
+        console.log('Mail sent');
+        return crontab.close_db();
       });
     } catch (error) {
       fail(error);

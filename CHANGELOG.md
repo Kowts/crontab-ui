@@ -27,6 +27,7 @@ All notable changes to this project are documented here. The format follows
 - Scheduled `native-local` tasks edited since the last restart are no longer rejected as changed when the database is PostgreSQL.
 - The scheduled runner waits up to 60 s (`DATABASE_CONNECT_RETRY_MS`) for PostgreSQL instead of giving up on the first failed connection, and reports every history record it could not save.
 - A PostgreSQL restart or a failed background write no longer ends the service process.
+- Emails about scheduled runs are now sent, by the service. The runner started by cron never had `MAIL_PROFILES_JSON`, so those notifications failed.
 - Notification emails and the user administration CLI wait for PostgreSQL before reading from it.
 - “Scheduled without a run today” states whether the scheduler called an overdue task and why it did not start. `/diagnostics` reports `scheduler.lastTriggeredAt`.
 - Docker Compose accepts `TZ`; schedules in the container always followed UTC.

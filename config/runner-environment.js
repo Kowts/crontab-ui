@@ -9,7 +9,8 @@ const path = require('path');
 // directory, so that a scheduled run uses the same database, allowlists and limits as a manual one.
 //
 // MAIL_PROFILES_JSON is left out on purpose: tasks run under the same account and could read the
-// SMTP credentials from the file. POSTGRES_PASSWORD has to be here, because the runner cannot open
+// SMTP credentials from the file. The service sends the emails of scheduled runs instead (see
+// lib/mail-queue.js). POSTGRES_PASSWORD has to be here, because the runner cannot open
 // the database without it; database.json already holds it under the same protection.
 const RUNNER_VARIABLES = Object.freeze([
   'CRON_IN_DOCKER',

@@ -289,7 +289,8 @@ validated and acknowledged by the scheduler container exactly as before. Because
 across containers, the scheduler writes a heartbeat file every 5 s and the web service
 (`SCHEDULER_MODE=external`) reports `scheduler.running=false` and `status: degraded` in
 `/diagnostics` when it is older than 20 s, which also raises the scheduler-down alert. Scheduled
-tasks run in the scheduler container, so it receives the task limits and `MAIL_PROFILES_JSON`.
+tasks run in the scheduler container, so it receives the task limits. The web
+container sends their emails, so only that container needs `MAIL_PROFILES_JSON`.
 `npm run test:docker-split` (run in CI) verifies publication across containers and detection of a
 stopped scheduler. It is opt-in and the default deployment is unchanged.
 
@@ -320,8 +321,12 @@ Structured tasks can declare manual run parameters (see [EXECUTION_ENVIRONMENTS.
 - Cron does not pass the service environment to the runner. On every start the service writes the
   settings that the runner needs to `CRON_DB_PATH/runner-environment.json` (mode `0600`), so
   restart the service after changing them. The file contains `POSTGRES_PASSWORD` when that comes
-  from the environment. It never contains `MAIL_PROFILES_JSON`: scheduled runs can send email only
-  if the scheduler itself provides that variable.
+  from the environment. It never contains `MAIL_PROFILES_JSON`.
+- The service sends the emails of scheduled runs. The runner leaves each notification in
+  `CRON_DB_PATH/mail-queue/` with a copy of the output, and the service sends it within seconds.
+  Notifications queued while the service is stopped are sent when it starts; up to 100 are kept.
+  A delivery that fails is audited (`mail`, `failed`) and not repeated. `/diagnostics` reports
+  the number waiting in `mail.queued`.
 - With PostgreSQL, the runner retries a failed connection for `DATABASE_CONNECT_RETRY_MS`
   (default 60000 for the runner, 0 for the service) before it gives up.
 - With PostgreSQL, the scheduled runner waits for the database before looking up the task

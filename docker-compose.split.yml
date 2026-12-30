@@ -30,7 +30,6 @@ services:
       COMMAND_MEMORY_LIMIT_MB: ${COMMAND_MEMORY_LIMIT_MB:-0}
       COMMAND_CPU_SECONDS: ${COMMAND_CPU_SECONDS:-0}
       COMMAND_MAX_PROCESSES: ${COMMAND_MAX_PROCESSES:-0}
-      MAIL_PROFILES_JSON: ${MAIL_PROFILES_JSON:-}
     volumes:
       - crontab-data:/crontab-ui/crontabs
     restart: unless-stopped

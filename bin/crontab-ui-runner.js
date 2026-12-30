@@ -57,6 +57,7 @@ async function main() {
     // Nothing has run yet, so waiting for the database cannot repeat any work.
     process.env.DATABASE_CONNECT_RETRY_MS ??= '60000';
     crontab = require('../crontab');
+    crontab.queueMailForService();
     await run(crontab);
   } catch (error) {
     console.error('Scheduled execution failed:', error.message);

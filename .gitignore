@@ -18,3 +18,4 @@ crontabs/database.json
 crontabs/runner-environment.json
 crontabs/scheduler-triggers/
 crontabs/dependency-claims/
+crontabs/mail-queue/

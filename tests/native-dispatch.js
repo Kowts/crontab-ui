@@ -215,6 +215,7 @@ describe('Cron runner routing', () => {
         if (name === '../crontab') return {
           db_folder: '/private/db', getJobForNativeDispatch: async () => job,
           initialiseDatabase: async () => {},
+          queueMailForService() {},
           waitForDependentRuns: async () => {},
           flushDatabaseWrites: async () => {},
           getExecutionEnvironment: () => ({ targetId }),
