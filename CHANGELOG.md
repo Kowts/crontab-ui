@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Fixed a race in the Docker scheduler integration test that could report `running` before the 5-second timeout elapsed. Scheduler behaviour is unchanged ([#1](https://github.com/Kowts/crontab-ui/pull/1)).
 - With PostgreSQL, scheduled runs recorded by the runner now appear without restarting the service. The service kept the history it had read at start-up, so tasks that had run stayed in “Scheduled without a run today”.
 - With PostgreSQL, history retention no longer deletes the runs recorded by other processes.
 - With PostgreSQL, tasks that start after several prerequisites now start when those end in different runners, and only once.
