@@ -197,6 +197,8 @@ describe('Cron runner routing', () => {
       require(name) {
         if (name === '../crontab') return {
           db_folder: '/private/db', getJobForNativeDispatch: async () => job,
+          initialiseDatabase: async () => {},
+          flushDatabaseWrites: async () => {},
           getExecutionEnvironment: () => ({ targetId }),
           runjob(_id, callback) { calls.push('direct'); callback(null); },
         };

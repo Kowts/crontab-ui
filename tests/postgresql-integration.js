@@ -1,7 +1,12 @@
 'use strict';
 
 /* global describe, it, expect, beforeAll, afterAll */
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
+const { randomUUID } = require('crypto');
+const { mkdtempSync, rmSync } = require('fs');
+const { tmpdir } = require('os');
+const path = require('path');
+const { schemaSql } = require('../lib/postgresql-migration');
 
 const connectionUrl = process.env.POSTGRES_TEST_URL || '';
 const dockerAvailable = process.env.POSTGRES_TEST_DOCKER === 'true';
@@ -63,6 +68,49 @@ describe.skipIf(!available)('PostgreSQL integration', () => {
       expect(result.rows[0].count).toBeGreaterThanOrEqual(1);
     } finally {
       client.release();
+    }
+  });
+
+  it.each([
+    ['completed', 'echo scheduled-postgresql', 0],
+    ['failed', 'exit 7', 7],
+  ])('starts a scheduled PostgreSQL task in a fresh runner and persists its %s result', async (status, command, exitCode) => {
+    const schema = `runner_${randomUUID().replace(/-/g, '')}`;
+    const dataDir = mkdtempSync(path.join(tmpdir(), 'cron-pg-runner-'));
+    const client = await pool.connect();
+    const { host, port, database, user, password } = client.connectionParameters;
+    client.release();
+    try {
+      await pool.query(`CREATE SCHEMA "${schema}"`);
+      await pool.query(schemaSql(schema));
+      const job = { _id: 'postgres-scheduled', name: 'Scheduled PostgreSQL', command, schedule: '* * * * *' };
+      await pool.query(`INSERT INTO "${schema}".jobs (id, document, created_at) VALUES ($1, $2, $3)`,
+        [job._id, job, Date.now()]);
+
+      const runner = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'crontab-ui-runner.js'), job._id], {
+        cwd: dataDir,
+        env: {
+          ...process.env,
+          CRON_DB_PATH: dataDir,
+          DATABASE_ENGINE: 'postgresql',
+          POSTGRES_HOST: host,
+          POSTGRES_PORT: String(port),
+          POSTGRES_DATABASE: database,
+          POSTGRES_USER: user,
+          POSTGRES_PASSWORD: password ?? '',
+          POSTGRES_SSL_MODE: 'disable',
+          POSTGRES_SCHEMA: schema,
+        },
+        encoding: 'utf8',
+        timeout: 5000,
+      });
+      expect(runner.error).toBeUndefined();
+      expect(runner.status, runner.stderr).toBe(exitCode === 0 ? 0 : 1);
+      const result = await pool.query(`SELECT trigger, status, exit_code FROM "${schema}".executions WHERE job_id = $1`, [job._id]);
+      expect(result.rows).toEqual([{ trigger: 'scheduled', status, exit_code: exitCode }]);
+    } finally {
+      await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      rmSync(dataDir, { recursive: true, force: true });
     }
   });
 });

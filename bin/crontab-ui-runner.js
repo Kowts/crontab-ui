@@ -7,6 +7,7 @@ const jobId = process.argv[2];
 if (!/^[A-Za-z0-9_-]{1,64}$/.test(jobId || '')) process.exit(2);
 
 async function run() {
+  await crontab.initialiseDatabase();
   const job = await crontab.getJobForNativeDispatch(jobId);
   const environment = job?.execution_mode === 'structured'
     ? crontab.getExecutionEnvironment(job.structured_execution?.environment_id) : null;
@@ -18,7 +19,21 @@ async function run() {
   await new Promise((resolve, reject) => crontab.runjob(jobId, (error) => error ? reject(error) : resolve()));
 }
 
-run().then(() => process.exit(0)).catch((error) => {
-  console.error('Scheduled execution failed:', error.message);
-  process.exit(1);
-});
+async function main() {
+  let exitCode = 0;
+  try {
+    await run();
+  } catch (error) {
+    console.error('Scheduled execution failed:', error.message);
+    exitCode = 1;
+  }
+  try {
+    await crontab.flushDatabaseWrites();
+  } catch (error) {
+    console.error('Unable to persist scheduled execution changes:', error.message);
+    exitCode = 1;
+  }
+  process.exit(exitCode);
+}
+
+void main();

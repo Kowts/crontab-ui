@@ -312,6 +312,8 @@ Structured tasks can declare manual run parameters (see [EXECUTION_ENVIRONMENTS.
   previous run is still going. Manual runs follow `MANUAL_RUN_CONCURRENCY` (`allow` or `forbid`).
 - Each run is bounded by `COMMAND_TIMEOUT_MS` (`0` disables the timeout) and ends as
   `completed`, `failed`, `timeout`, `cancelled`, `output_limit` or `interrupted`.
+- With PostgreSQL, the scheduled runner waits for the database before looking up the task
+  and for queued history writes before exiting, including when a task fails.
 - The published schedule is mirrored to `<data>/schedule/` after each confirmed publication and
   restored (validated with `supercronic -test`) when the scheduler starts, so it survives
   `docker restart` and recreating the container. If the copy is invalid it is not installed
