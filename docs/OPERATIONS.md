@@ -308,6 +308,8 @@ Structured tasks can declare manual run parameters (see [EXECUTION_ENVIRONMENTS.
 
 ## Scheduling behaviour and examples
 
+- Use **Pause** or **Enable** in the task list to change the schedule state. Editing the
+  task's settings does not change whether its schedule is paused.
 - Scheduled runs use Supercronic with default flags: a task is not started again while its
   previous run is still going. Manual runs follow `MANUAL_RUN_CONCURRENCY` (`allow` or `forbid`).
 - Each run is bounded by `COMMAND_TIMEOUT_MS` (`0` disables the timeout) and ends as

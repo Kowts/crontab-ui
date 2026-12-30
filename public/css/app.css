@@ -354,8 +354,6 @@ div.dt-container div.jobs-search-cell input { display: block; min-width: 0; max-
 .run-parameter-definition-title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .run-parameters-confirm { padding: .75rem 1rem; border: 1px solid var(--bs-warning-border-subtle); border-left-width: 4px; border-radius: 6px; background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); }
 #executions-table code { white-space: normal; overflow-wrap: anywhere; }
-.job-status { display: flex; align-items: center; min-height: 42px; padding: .65rem .8rem; border: 1px solid #cfdced; border-radius: 9px; color: var(--app-ink); background: #fbfdff; }
-.job-status::before { content: ""; width: .48rem; height: .48rem; margin-right: .55rem; border-radius: 50%; background: var(--app-success); }
 .schedule-section { margin-top: 1.5rem; padding-top: 1.3rem; border-top: 1px solid var(--app-border); }
 .schedule-section h3 { margin-bottom: .9rem; font-size: 1.05rem; font-weight: 730; }
 .executions-history-heading { margin: 1.5rem 0 .9rem; padding-top: 1.3rem; border-top: 1px solid var(--app-border); font-size: 1.05rem; font-weight: 730; }
@@ -383,7 +381,7 @@ div.dt-container div.jobs-search-cell input { display: block; min-width: 0; max-
 :root[data-theme="dark"] .btn-outline-secondary { color: var(--app-ink); border-color: var(--app-border); background: var(--app-surface); }
 :root[data-theme="dark"] .btn-outline-secondary:hover, :root[data-theme="dark"] .btn-outline-secondary:focus { color: #fff; border-color: #627590; background: #24344d; }
 :root[data-theme="dark"] .card-heading { border-bottom-color: var(--app-border); }
-:root[data-theme="dark"] .environment-editor, :root[data-theme="dark"] .form-control, :root[data-theme="dark"] .job-status { color: var(--app-ink); border-color: var(--app-border); background: #111d30; }
+:root[data-theme="dark"] .environment-editor, :root[data-theme="dark"] .form-control { color: var(--app-ink); border-color: var(--app-border); background: #111d30; }
 :root[data-theme="dark"] .environment-editor::placeholder, :root[data-theme="dark"] .form-control::placeholder { color: #91a2ba; }
 :root[data-theme="dark"] .schedule-presets .btn { color: var(--app-muted); border-color: var(--app-border); background: var(--app-surface); }
 :root[data-theme="dark"] .schedule-presets .btn:hover, :root[data-theme="dark"] .schedule-presets .btn:focus { color: var(--app-primary); border-color: var(--app-primary); background: #213654; }
