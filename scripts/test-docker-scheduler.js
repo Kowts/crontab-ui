@@ -89,7 +89,8 @@ try {
     uid = readScheduledUid();
     if (uid === '1000') {
       results = readExecutionResults();
-      if (results?.success && results?.timeout) break;
+      // lastRun is persisted before the command finishes.
+      if ([results?.success, results?.timeout].every(run => run?.status && run.status !== 'running')) break;
     }
   }
   if (uid !== '1000') throw new Error(`Scheduled task ran as ${uid || 'no user'} instead of node (1000)`);
