@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Fixed a race in the Docker scheduler integration test that could report `running` before the 5-second timeout elapsed. Scheduler behaviour is unchanged ([#1](https://github.com/Kowts/crontab-ui/pull/1)).
 - Dashboard tasks blocked by unmet dependencies now explain the scheduler did attempt the task and show the blocking reason instead of appearing silently stuck in “Scheduled without a run today”.
 - PostgreSQL startup now validates required environment fields and quoted identifiers, and no longer falls back silently to SQLite when saved configuration is invalid.
 - PostgreSQL user/session persistence now matches SQLite parity for the last-administrator protection, password changes and session revocation.
